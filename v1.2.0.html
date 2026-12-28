@@ -1,0 +1,1965 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://raw.githubusercontent.com/svgbml/cell-counter/program/; form-action 'none'; base-uri 'none'">
+<title>Cellenteller</title>
+<link rel="icon" href="data:,">
+<style>
+/* A steel tally counter next to a light table: brushed steel panel, black number wheels, orange push button.
+   The photo lies on graphite, so that neither theme colours what you judge. */
+:root { color-scheme:light dark;
+  --steel:light-dark(#d9dee1,#2a3035); --steel-2:light-dark(#eceff1,#353c42); --edge:light-dark(#a3adb3,#4d575e); --ink:light-dark(#171b1e,#eef1f3); --dim:light-dark(#465056,#b1bbc1);
+  --push:light-dark(#b8370f,#ff8a5c); --push-ink:light-dark(#fff,#24100a); --push-2:light-dark(#962b09,#ffa682); --graphite:#1b1e21; --wheel:#0d0f10; --focus:light-dark(#0057c2,#8cc4ff);
+  --g0:#ffd60a; --g1:#22d3ff; --g2:#ff6fb5; --g3:#8dff5a;
+  --num:"DIN Alternate",Bahnschrift,"Roboto Condensed","Arial Narrow",sans-serif }
+:root[data-theme=light] { color-scheme:light }
+:root[data-theme=dark] { color-scheme:dark }
+* { box-sizing:border-box }
+body { margin:0; min-height:100dvh; display:flex; flex-direction:column; color:var(--ink); background:var(--steel); font:15px/1.45 "Segoe UI",system-ui,sans-serif }
+[hidden] { display:none !important }
+h1, h2, h3, p, dl, dd { margin:0 }
+h1, h2, h3, summary { font-family:var(--num); font-weight:700; line-height:1.2 }
+h1 { font-size:1.4rem }
+h2 { font-size:1.2rem }
+a { color:var(--push) }
+button, .file, select, input[type=text] { font:inherit; min-height:40px; padding:.3rem .8rem; border:1px solid var(--edge); border-radius:7px; background:var(--steel-2); color:var(--ink) }
+button, .file, select, summary { cursor:pointer }
+button:hover, .file:hover { border-color:var(--ink) }
+button:disabled { color:var(--dim); border-style:dashed; background:none; cursor:not-allowed }
+button[aria-pressed=true] { background:var(--ink); color:var(--steel-2); border-color:var(--ink) }
+.act, .file { background:var(--push); border-color:var(--push); color:var(--push-ink); font-weight:600 }
+.act:hover, .file:hover { background:var(--push-2) }
+:focus-visible, .file:focus-within { outline:3px solid var(--focus); outline-offset:2px }
+.file { position:relative; display:inline-flex; align-items:center }
+.file input { position:absolute; opacity:0; width:1px; height:1px }
+.row { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center }
+.dim { color:var(--dim); font-size:.9rem }
+.check { display:flex; gap:.4rem; align-items:center; min-height:40px; cursor:pointer }
+input[type=checkbox] { width:1.15rem; height:1.15rem; accent-color:var(--push) }
+input[type=range] { width:100%; min-height:28px; accent-color:var(--push) }
+
+header { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; padding:.6rem 1rem; border-bottom:1px solid var(--edge); background:var(--steel-2) }
+#status { flex:1 1 12rem; overflow-wrap:anywhere }
+.theme { display:flex; gap:.4rem; align-items:center }
+#update { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; padding:.5rem 1rem; border-bottom:1px solid var(--edge) }
+#update p { flex:1 1 18rem }
+main { flex:1; min-height:0; display:grid }
+#start { padding:clamp(1.5rem,7vw,6rem); display:grid; gap:1.4rem; align-content:center; background:var(--graphite); color:#f1f3f4 }
+#start h2 { font-size:clamp(2.1rem,5vw,3.8rem); line-height:1.05; max-width:16ch }
+#start p { font-size:1.1rem; max-width:62ch }
+#start .dim { color:#b9c1c6 }
+#start .act { background:#ff8a5c; border-color:#ff8a5c; color:#24100a; min-height:48px; padding-inline:1.3rem }
+
+#work { display:grid; gap:0; min-width:0 }
+#slides { display:flex; gap:.5rem; padding:.6rem; overflow-x:auto; background:var(--steel) }
+.slide-item { position:relative; flex:0 0 7.5rem }
+.slide-item > button:first-child { width:100%; display:grid; padding:0; overflow:hidden; text-align:left; border-radius:4px }
+.slide-item canvas { width:100%; height:4.6rem; object-fit:cover; display:block; background:var(--graphite) }
+.slide-item b { font:700 1.15rem var(--num); padding:.15rem .5rem 0 }
+.slide-item small { padding:0 .5rem .3rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.slide-item .x { position:absolute; top:3px; right:3px; min-height:26px; width:26px; padding:0; line-height:1; background:var(--steel-2); color:var(--ink) }
+#stage { display:flex; flex-direction:column; min-width:0; background:var(--graphite) }
+.tools { padding:.4rem .6rem; background:var(--steel); border-block:1px solid var(--edge) }
+.gap { flex:1 }
+#photo { display:block; width:100%; height:50dvh; touch-action:none; cursor:crosshair }
+#photo:focus-visible { outline-offset:-3px }
+#tip { padding:.45rem .8rem; color:#d5dbdf; font-size:.88rem }
+#panel { padding:.9rem; display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem; align-content:start; min-width:0; background:linear-gradient(90deg,transparent,light-dark(#ffffff66,#ffffff08) 30%,transparent),var(--steel) }
+#tally { text-align:center }
+#total { display:inline-flex; gap:3px; padding:7px; border-radius:9px; background:var(--wheel); box-shadow:0 0 0 1px var(--edge) }
+#total i { font:700 2.7rem/1 var(--num); font-variant-numeric:tabular-nums; width:1.25em; padding:.22em 0; text-align:center; color:#fff; border-radius:4px; background:linear-gradient(#000,#3a3f43 28%,#4a5055 50%,#3a3f43 72%,#000) }
+#totalNote { margin-top:.35rem; font-size:.9rem }
+#groups { display:grid; grid-template-columns:minmax(0,1fr); gap:.35rem }
+.group { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:.45rem; align-items:center }
+.group button { width:40px; padding:0; font-weight:700; border-width:2px }
+.group button[aria-pressed=true] { background:var(--c); color:#111; border-color:var(--ink) }
+.group button[aria-pressed=false] { box-shadow:inset 0 -7px var(--c) }
+.group input { width:100% }
+.group b { font:700 1.2rem var(--num); font-variant-numeric:tabular-nums; text-align:right; min-width:5.6rem }
+.group b small { font-weight:400; color:var(--dim) }
+dl { display:grid; grid-template-columns:1fr auto; gap:.15rem .8rem; border-block:1px solid var(--edge); padding-block:.5rem }
+dd { font-variant-numeric:tabular-nums; font-weight:600; text-align:right }
+details > :not(summary) { margin-top:.6rem }
+summary { font-size:1.05rem }
+.pick { display:grid; grid-template-columns:minmax(0,1fr); gap:.2rem }
+.pick select, .pick input { width:100% }
+.slide { display:grid; grid-template-columns:auto 1fr; gap:0 .6rem }
+.slide output { text-align:right; color:var(--dim) }
+.slide input { grid-column:1/-1 }
+#overview { padding:.9rem 1rem 1.4rem; display:grid; gap:.6rem; border-top:1px solid var(--edge); background:var(--steel-2); min-width:0 }
+.scroll { overflow-x:auto }
+table { border-collapse:collapse; min-width:min(100%,34rem) }
+th, td { text-align:right; padding:.35rem 1.2rem .35rem 0; font-weight:400; font-variant-numeric:tabular-nums; white-space:nowrap }
+th:first-child { text-align:left }
+thead th, tfoot th { font-weight:600 }
+tbody tr, tfoot tr:first-child { border-top:1px solid var(--edge) }
+#hint { position:fixed; inset:0; z-index:3; display:grid; place-items:center; background:#1b1e21ee; color:#fff; font:700 2.2rem var(--num); pointer-events:none }
+dialog { border:1px solid var(--edge); border-radius:10px; padding:1.4rem; max-width:min(46rem,94vw); color:var(--ink); background:var(--steel-2) }
+dialog::backdrop { background:#000a }
+dialog h3 { font-size:1.05rem; margin:1rem 0 .3rem }
+dialog ul { margin:0; padding-left:1.2rem }
+dialog li + li { margin-top:.3rem }
+dialog form { margin-top:1rem }
+
+@media (min-width:980px) {
+  #work { grid-template:minmax(28rem,calc(100dvh - 4rem)) auto / 9rem minmax(0,1fr) 20rem }
+  #slides { flex-direction:column; overflow:auto; border-right:1px solid var(--edge) }
+  .slide-item { flex:none }
+  #photo { flex:1; height:0; min-height:0 }
+  #panel { overflow:auto; border-left:1px solid var(--edge) }
+  #overview { grid-column:1/-1 }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1 data-t="app"></h1>
+  <label class="file"><span data-t="choose"></span><input type="file" id="files" multiple accept="image/*,.tif,.tiff"></label>
+  <p id="status" role="status"></p>
+  <div class="row end">
+    <label class="theme"><span data-t="theme"></span><select id="theme"></select></label>
+    <button type="button" id="clear" data-t="clear"></button>
+    <button type="button" id="help" data-t="help"></button>
+    <button type="button" id="lang"></button>
+  </div>
+</header>
+<div id="update" role="status" hidden>
+  <p id="updateText"></p>
+  <button type="button" id="updateInstall" class="act" data-t="updateInstall"></button>
+  <button type="button" id="updateLater" data-t="updateLater"></button>
+</div>
+<main>
+  <section id="start">
+    <h2 data-t="startTitle"></h2>
+    <p data-t="startText"></p>
+    <div class="row"><button type="button" id="example" class="act" data-t="example"></button><button type="button" id="exampleSmear" data-t="exampleSmear"></button><span class="dim" data-t="privacy"></span></div>
+  </section>
+  <div id="work" hidden>
+    <nav id="slides"></nav>
+    <section id="stage">
+      <div class="row tools" role="group">
+        <button type="button" id="toolCount" data-t="toolCount"></button>
+        <button type="button" id="toolArea" data-t="toolArea"></button>
+        <button type="button" id="areaOff" data-t="areaOff"></button>
+        <button type="button" id="undo" data-t="undo"></button>
+        <span class="gap"></span>
+        <button type="button" id="out">−</button>
+        <button type="button" id="fit" data-t="fit"></button>
+        <button type="button" id="in">+</button>
+        <label class="check"><input type="checkbox" id="lines" checked><span data-t="lines"></span></label>
+      </div>
+      <canvas id="photo" tabindex="0"></canvas>
+      <p id="tip"></p>
+    </section>
+    <section id="panel">
+      <div id="tally">
+        <output id="total"></output>
+        <p id="totalNote"></p>
+      </div>
+      <div id="groups"></div>
+      <button type="button" id="sort" data-t="sort"></button>
+      <p id="sortNote" class="dim"></p>
+      <p id="smearNote" class="dim" data-t="smearNote"></p>
+      <dl id="facts"></dl>
+      <details open>
+        <summary data-t="settings"></summary>
+        <label class="pick"><span data-t="cells"></span><select id="cells"></select></label>
+        <label class="pick" id="layerPick"><span data-t="layer"></span><select id="layer"></select></label>
+        <label class="pick" id="sourcePick"><span data-t="source"></span><select id="source"></select></label>
+        <label class="slide"><span data-t="diameter"></span><output id="diameterOut"></output><input type="range" id="diameter" min="0" max="100" step="1"></label>
+        <button type="button" id="diameterAuto" data-t="diameterAuto"></button>
+        <label class="slide"><span data-t="level"></span><output id="levelOut"></output><input type="range" id="level" min="-1" max="1" step="0.1"></label>
+        <label class="slide"><span data-t="split"></span><output id="splitOut"></output><input type="range" id="split" min="-1" max="1" step="0.1"></label>
+        <label class="slide"><span data-t="min"></span><output id="minOut"></output><input type="range" id="min" min="0.05" max="1" step="0.05"></label>
+        <label class="pick"><span data-t="edge"></span><select id="edge"></select></label>
+        <label class="pick"><span data-t="scale"></span><input type="text" id="scale" inputmode="decimal" autocomplete="off"></label>
+        <p id="scaleNote" class="dim"></p>
+        <button type="button" id="toAll" data-t="toAll"></button>
+      </details>
+      <details open>
+        <summary data-t="save"></summary>
+        <div class="row">
+          <button type="button" id="saveTable" class="act" data-t="saveTable"></button>
+          <button type="button" id="saveCells" data-t="saveCells"></button>
+          <button type="button" id="savePhoto" data-t="savePhoto"></button>
+        </div>
+      </details>
+    </section>
+    <section id="overview">
+      <h2 data-t="overview"></h2>
+      <div class="scroll"><table><thead id="heads"></thead><tbody id="rows"></tbody><tfoot id="foot"></tfoot></table></div>
+    </section>
+  </div>
+</main>
+<div id="hint" hidden data-t="release"></div>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle" data-t="help"></h2>
+  <h3 data-t="howTitle"></h3><ul id="how"></ul>
+  <h3 data-t="limitsTitle"></h3><ul id="limits"></ul>
+  <h3 data-t="networkTitle"></h3><p id="network"></p>
+  <div id="updates">
+    <h3 data-t="updateTitle"></h3>
+    <label class="check"><input type="checkbox" id="updateAuto"><span data-t="updateAuto"></span></label>
+    <div class="row"><button type="button" id="updateCheck" data-t="updateCheck"></button><a id="updatePage" target="_blank" rel="noreferrer" data-t="updatePage"></a></div>
+    <p id="updateState" role="status"></p>
+  </div>
+  <form method="dialog"><button class="act" data-t="close"></button></form>
+</dialog>
+<script>
+'use strict';
+// Everything that differs per tool and is needed in more than one place.
+const TOOL = {
+  id: 'cell-counter',          // name of the repository; also the prefix for everything stored in the browser
+  version: '1.2.0',      // the release gets the same number, with a v in front
+  file: 'Cell-Counter.html',      // the finished program in dist/
+  connect: [],  // addresses the tool gets data from; if empty, the browser blocks all internet once a file is open
+};
+if (typeof module !== 'undefined') module.exports = TOOL;
+</script>
+<script>
+'use strict';
+// Texts of the shared parts. The texts of the tool itself are in text.js; a text there with the same name wins.
+globalThis.KIT_TEXT = {
+  nl: {
+    other: 'English', help: 'Uitleg', close: 'Sluiten', clear: 'Leegmaken', release: 'Laat los om te openen', limitsTitle: 'Waar je op moet letten',
+    theme: 'Weergave', theme_system: 'Zoals het apparaat', theme_light: 'Licht', theme_dark: 'Donker',
+    networkTitle: 'Internet', networkSealed: 'Je bestanden blijven op je eigen computer. Zodra je een bestand opent, blokkeert de browser elke verbinding, tot je op Leegmaken klikt.',
+    networkOther: 'Het programma haalt gegevens op bij: {hosts}.', networkUpdates: 'Het gedownloade programma kijkt hoogstens één keer per dag bij GitHub of er een nieuwe versie is.', versionNow: 'Dit is versie {v}.',
+    feedbackTitle: 'Feedback', feedbackOpen: 'Feedback geven op GitHub', feedbackText: 'Opent een bericht op GitHub met alleen de naam en versie van dit programma, je browser en de taal al ingevuld. Je leest het na en verstuurt het zelf. Daarvoor heb je een GitHub-account nodig, en iedereen kan het bericht lezen.',
+    feedbackWhat: '**Wat gaat er mis, of wat mis je?**', feedbackBefore: '**Wat deed je vlak daarvoor?**', feedbackPublic: '_Iedereen kan dit lezen. Zet er geen zaakgegevens, namen of eigen bestanden in._',
+    feedbackLang: 'Nederlands', feedbackFile: 'geopend als bestand', feedbackWeb: 'geopend op een website',
+    progressOpen: 'Naar mijn voortgang', progressText: 'zet deze totalen op één pagina met die van de andere oefentools. Ze blijven in je browser.',
+    updateNew: 'Versie {v} staat klaar; je gebruikt {now}. Klik op Bijwerken en kies dit programmabestand om het te vervangen.',
+    updateInstall: 'Bijwerken', updateLater: 'Later', updateTitle: 'Updates', updateCheck: 'Zoek nu', updateAuto: 'Elke dag automatisch naar updates zoeken', updatePage: 'Alle versies op GitHub',
+    updateBusy: 'Bezig met zoeken.', updateNone: 'Je hebt de nieuwste versie.', updateFail: 'Zoeken lukte niet. Controleer je internetverbinding of probeer het later opnieuw.',
+    updateSealed: 'Er is een bestand open, dus internet is geblokkeerd. Klik eerst op Leegmaken.',
+    updateSaved: 'Versie {v} staat bij je downloads. Open dat bestand; het oude kun je weggooien.', updateWriteFail: 'Vervangen lukte niet. Download versie {v} via Uitleg, Alle versies op GitHub.',
+    updateDone: 'Bijgewerkt naar versie {v}.', updateElsewhere: 'Versie {v} is opgeslagen, maar dit is nog het oude bestand. Open het nieuwe.',
+  },
+  en: {
+    other: 'Nederlands', help: 'Help', close: 'Close', clear: 'Clear', release: 'Release to open', limitsTitle: 'Keep in mind',
+    theme: 'Appearance', theme_system: 'Same as device', theme_light: 'Light', theme_dark: 'Dark',
+    networkTitle: 'Internet', networkSealed: 'Your files stay on your own computer. As soon as you open a file, the browser blocks every connection, until you click Clear.',
+    networkOther: 'The program gets data from: {hosts}.', networkUpdates: 'The downloaded program asks GitHub at most once a day whether there is a new version.', versionNow: 'This is version {v}.',
+    feedbackTitle: 'Feedback', feedbackOpen: 'Give feedback on GitHub', feedbackText: 'Opens a message on GitHub with only the name and version of this program, your browser and the language filled in. You read it and send it yourself. You need a GitHub account for that, and everyone can read the message.',
+    feedbackWhat: '**What goes wrong, or what is missing?**', feedbackBefore: '**What did you do just before that?**', feedbackPublic: '_Everyone can read this. Do not include case data, names or your own files._',
+    feedbackLang: 'English', feedbackFile: 'opened as a file', feedbackWeb: 'opened on a website',
+    progressOpen: 'To my progress', progressText: 'puts these totals on one page with those of the other practice tools. They stay in your browser.',
+    updateNew: 'Version {v} is ready; you are using {now}. Click Update and choose this program file to replace it.',
+    updateInstall: 'Update', updateLater: 'Later', updateTitle: 'Updates', updateCheck: 'Check now', updateAuto: 'Check for updates automatically every day', updatePage: 'All versions on GitHub',
+    updateBusy: 'Checking.', updateNone: 'You have the latest version.', updateFail: 'Checking failed. Check your internet connection or try again later.',
+    updateSealed: 'A file is open, so internet is blocked. Click Clear first.',
+    updateSaved: 'Version {v} is in your downloads. Open that file; you can delete the old one.', updateWriteFail: 'Replacing failed. Download version {v} through Help, All versions on GitHub.',
+    updateDone: 'Updated to version {v}.', updateElsewhere: 'Version {v} is saved, but this is still the old file. Open the new one.',
+  },
+};
+</script>
+<script>
+'use strict';
+// Shared by all tools made from the starter kit: files, tables, language, theme, storage and updates.
+// Keep changes for one tool in app.js, so that this file stays the same everywhere.
+
+// ---------- without a screen (also used by test.js) ----------
+const Kit = {
+  // Reads comma, semicolon or tab separated text, with quotes, into rows of cells.
+  parseCsv(text) {
+    text = text.replace(/^\uFEFF/, '');
+    const first = text.split(/\r?\n/, 1)[0].replace(/"[^"]*"/g, '');
+    const sep = [';', '\t', ','].map((s) => [first.split(s).length, s]).sort((a, b) => b[0] - a[0])[0][1];
+    const rows = [];
+    let row = [], cell = '', quoted = false;
+    const endRow = () => { row.push(cell); if (row.length > 1 || row[0].trim()) rows.push(row); row = []; cell = ''; };
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (quoted) {
+        if (c !== '"') cell += c;
+        else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false;
+      } else if (c === '"' && cell === '') quoted = true;
+      else if (c === sep) { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; endRow(); }
+      else cell += c;
+    }
+    if (cell || row.length) endRow();
+    return rows;
+  },
+  // Dutch Excel expects a semicolon and a decimal comma. Text that Excel would run as a formula gets an apostrophe.
+  toCsv(rows, lang) {
+    const nl = lang === 'nl', sep = nl ? ';' : ',';
+    const cell = (v) => {
+      if (typeof v === 'number') return nl ? String(v).replace('.', ',') : String(v);
+      let s = String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(s) && Kit.number(s) === null) s = `'${s}`;
+      return /[";,\t\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+    };
+    return '\uFEFF' + rows.map((r) => r.map(cell).join(sep)).join('\r\n') + '\r\n';
+  },
+  // '1.234,5', '1,234.5', '12,4' and '1e-3' become numbers; anything else becomes null.
+  // One separator is read as the decimal sign, so '1.234' is 1.234.
+  number(s) {
+    s = String(s).trim().replace(/[\s\u00a0\u202f]/g, '');
+    if (/^[+-]?\d{1,3}(\.\d{3})+,\d+$/.test(s) || /^[+-]?\d{1,3}(\.\d{3}){2,}$/.test(s)) s = s.replaceAll('.', '').replace(',', '.');
+    else if (/^[+-]?\d{1,3}(,\d{3})+\.\d+$/.test(s) || /^[+-]?\d{1,3}(,\d{3}){2,}$/.test(s)) s = s.replaceAll(',', '');
+    else s = s.replace(',', '.');
+    return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s) ? Number(s) : null;
+  },
+  isNewer(a, b) { // is version a newer than version b?
+    const [x, y] = [a, b].map((v) => v.split('.').map(Number));
+    const i = x.findIndex((n, k) => n !== y[k]);
+    return i >= 0 && x[i] > y[i];
+  },
+};
+globalThis.Kit = Kit;
+
+if (typeof document !== 'undefined') {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+  // ---------- storage ----------
+  // All tools on svgbml.github.io share one storage, so every key starts with the name of the tool.
+  const recall = (key, fallback = null) => { try { return JSON.parse(localStorage.getItem(`${TOOL.id}:${key}`)) ?? fallback; } catch { return fallback; } };
+  const remember = (key, value) => { try { localStorage.setItem(`${TOOL.id}:${key}`, JSON.stringify(value)); return true; } catch { return false; } };
+
+  // ---------- language and theme ----------
+  let lang = recall('lang') || (navigator.language.startsWith('nl') ? 'nl' : 'en');
+  const all = (key) => TEXT[lang][key] ?? KIT_TEXT[lang][key];
+  const t = (key, vars = {}) => all(key).replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+  const num = (n, digits = 2) => (n === null ? '' : n.toLocaleString(lang === 'nl' ? 'nl-NL' : 'en-GB', { maximumFractionDigits: digits }));
+  const themes = ['system', 'light', 'dark'];
+  let theme = recall('theme', 'system');
+  function setTheme() {
+    if (theme === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = theme;
+    $('theme').value = theme;
+  }
+  function renderText() {
+    document.documentElement.lang = lang;
+    document.title = t('app');
+    document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
+    $('lang').textContent = t('other');
+    $('lang').lang = lang === 'nl' ? 'en' : 'nl';
+    $('limits').replaceChildren(...all('limits').map((x) => el('li', {}, x)));
+    $('network').textContent = [TOOL.connect.length ? t('networkOther', { hosts: TOOL.connect.map((u) => new URL(u).host).join(', ') }) : t('networkSealed'), t('networkUpdates'), t('versionNow', { v: TOOL.version })].join(' ');
+    $('theme').replaceChildren(...themes.map((x) => el('option', { value: x }, t('theme_' + x))));
+    setTheme();
+    renderFeedback();
+    renderUpdate();
+    render(); // in app.js
+  }
+
+  // ---------- files ----------
+  function download(name, content, type = 'text/csv') {
+    const a = el('a', { href: URL.createObjectURL(new Blob([content], { type })), download: name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  // UTF-8, or the older Windows encoding that Excel and many instruments still write.
+  async function readText(file) {
+    const bytes = await file.arrayBuffer();
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('windows-1252').decode(bytes); }
+  }
+  // Calls open(files) for the file button and for files dropped anywhere in the window.
+  function onFiles(open) {
+    let depth = 0;
+    const hint = (on) => { $('hint').hidden = !on; };
+    const hasFiles = (e) => e.dataTransfer?.types.includes('Files');
+    $('files').onchange = async (e) => { const list = [...e.target.files]; e.target.value = ''; if (list.length) { seal(); await open(list); } };
+    addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; hint(true); });
+    addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; hint(false); } });
+    addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+    addEventListener('drop', async (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; hint(false); const list = [...e.dataTransfer.files]; if (list.length) { seal(); await open(list); } });
+  }
+
+  // ---------- feedback ----------
+  // Fills in a new issue on GitHub. The person sees it there and sends it. Nothing from the person's files, answers or
+  // screen may go in here: only the name and version of the tool, the browser and the language.
+  function browserName(ua = navigator.userAgent) {
+    const [, name, v] = [['Edge', /Edg\w*\/(\d+)/], ['Opera', /OPR\/(\d+)/], ['Firefox', /(?:Firefox|FxiOS)\/(\d+)/], ['Chrome', /(?:Chrome|CriOS)\/(\d+)/], ['Safari', /Version\/(\d+).*Safari/]]
+      .map(([n, re]) => [re.test(ua), n, ua.match(re)?.[1]]).find(([ok]) => ok) ?? [];
+    const on = [['Android', /Android/], ['iPhone/iPad', /iPhone|iPad/], ['Windows', /Windows/], ['macOS', /Macintosh/], ['Linux', /Linux|CrOS/]].find(([, re]) => re.test(ua))?.[0];
+    return [name ? `${name} ${v}` : '?', on].filter(Boolean).join(', ');
+  }
+  function feedbackUrl() {
+    const facts = [`${TOOL.id} ${TOOL.version}`, browserName(), t('feedbackLang'), t(location.protocol === 'file:' ? 'feedbackFile' : 'feedbackWeb')];
+    const body = `${t('feedbackWhat')}\n\n\n\n${t('feedbackBefore')}\n\n\n\n${t('feedbackPublic')}\n\n---\n${facts.join('\n')}\n`;
+    return `https://github.com/svgbml/${TOOL.id}/issues/new?body=${encodeURIComponent(body)}`;
+  }
+  const feedbackBox = el('div', { id: 'feedback' }); // the kit makes this itself, so index.html needs nothing for it
+  function renderFeedback() {
+    feedbackBox.replaceChildren(el('h3', {}, t('feedbackTitle')), el('p', {}, t('feedbackText')),
+      el('p', {}, el('a', { href: feedbackUrl(), target: '_blank', rel: 'noreferrer' }, t('feedbackOpen'))));
+    if (!feedbackBox.isConnected) $('updates').before(feedbackBox);
+  }
+
+  // ---------- progress of practice tools ----------
+  // Puts a link after an element that opens the page with the results of all practice tools.
+  // parts: [[name nl, name en, right, total], ...] in whole numbers, counted since the results were last cleared.
+  // points: the numbers are points instead of questions. Call it each time the results are drawn; without results it hides.
+  // Leave out a total whose parts are in the list too, or answers count twice. The part after # is not sent to a server.
+  const bothNames = (key) => [TEXT.nl[key], TEXT.en[key]];
+  const progressBox = el('p', { id: 'progressLink' });
+  function showProgress(after, parts, points = false) {
+    const p = parts.filter((x) => x[3] > 0);
+    const code = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ v: 1, t: TOOL.id, k: points ? 'p' : 'n', p }))));
+    const href = `https://svgbml.github.io/#voortgang=${code.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+    progressBox.replaceChildren(el('a', { href, target: '_blank', rel: 'noreferrer' }, t('progressOpen')), ` ${t('progressText')}`);
+    progressBox.hidden = !p.length;
+    if (!progressBox.isConnected) after.after(progressBox);
+  }
+
+  // ---------- updates ----------
+  // The release workflow puts the newest program and latest.json on the branch "program".
+  // Only for the downloaded file: a page on the web is always the newest version.
+  const canUpdate = location.protocol === 'file:';
+  const source = `https://raw.githubusercontent.com/svgbml/${TOOL.id}/program/`;
+  const releases = `https://github.com/svgbml/${TOOL.id}/releases/latest`;
+  let updateState = null, newest = null, later = false, sealed = false; // newest: { version, bytes }, downloaded and checked
+  const get = async (name) => {
+    const r = await fetch(source + name, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error(r.status);
+    return r;
+  };
+  function renderUpdate() {
+    const vars = { v: newest?.version, now: TOOL.version };
+    $('update').hidden = !newest || later;
+    $('updateText').textContent = newest ? t(updateState === 'updateSaved' || updateState === 'updateWriteFail' ? updateState : 'updateNew', vars) : '';
+    $('updates').hidden = !canUpdate;
+    $('updateAuto').checked = recall('auto', true);
+    $('updateCheck').disabled = sealed || updateState === 'updateBusy';
+    $('updatePage').href = releases;
+    $('updateState').textContent = sealed && !newest ? t('updateSealed') : updateState ? t(updateState, vars) : '';
+  }
+  async function checkUpdate() {
+    updateState = 'updateBusy';
+    renderUpdate();
+    try {
+      const { version, sha256 } = await (await get('latest.json')).json();
+      if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('version');
+      remember('newest', version);
+      if (Kit.isNewer(version, TOOL.version)) {
+        const bytes = await (await get(`v${version}.html`)).arrayBuffer();
+        const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        if (hash !== sha256) throw new Error('incomplete download');
+        newest = { version, bytes };
+        later = false;
+        updateState = 'updateNew';
+      } else updateState = 'updateNone';
+    } catch { updateState = 'updateFail'; } // offline, no release yet, or an incomplete download
+    remember('checked', Date.now());
+    renderUpdate();
+  }
+  // Chrome and Edge can replace the program itself; other browsers save the new file as a download.
+  async function installUpdate() {
+    const { version, bytes } = newest;
+    if (!globalThis.showSaveFilePicker) {
+      download(TOOL.file, bytes, 'text/html');
+      updateState = 'updateSaved';
+      return renderUpdate();
+    }
+    try {
+      const own = decodeURIComponent(location.pathname.split('/').pop()) || TOOL.file;
+      const handle = await showSaveFilePicker({ id: 'program', startIn: 'downloads', suggestedName: own, types: [{ accept: { 'text/html': ['.html'] } }] });
+      const out = await handle.createWritable();
+      await out.write(bytes);
+      await out.close();
+      remember('installed', version);
+      location.reload(); // the same file, now with the new version in it
+    } catch (e) {
+      if (e.name === 'AbortError') return; // the person closed the window
+      updateState = 'updateWriteFail';
+      renderUpdate();
+    }
+  }
+  // After this the browser refuses every connection until the page is loaded again.
+  // onFiles calls it; call it yourself when private data comes in another way, such as typing or pasting.
+  function seal() {
+    if (sealed || TOOL.connect.length) return;
+    sealed = true;
+    document.head.append(el('meta', { httpEquiv: 'Content-Security-Policy', content: "connect-src 'none'" }));
+    renderUpdate();
+  }
+
+  // ---------- start ----------
+  // app.js calls this once, after it has defined render().
+  function start() {
+    $('lang').onclick = () => { lang = lang === 'nl' ? 'en' : 'nl'; remember('lang', lang); renderText(); };
+    $('theme').onchange = () => { theme = $('theme').value; remember('theme', theme); setTheme(); };
+    $('help').onclick = () => $('about').showModal();
+    $('clear').onclick = () => location.reload(); // empties everything and allows the update check again
+    $('updateCheck').onclick = checkUpdate;
+    $('updateInstall').onclick = installUpdate;
+    $('updateLater').onclick = () => { later = true; renderUpdate(); };
+    $('updateAuto').onchange = () => remember('auto', $('updateAuto').checked);
+    renderText();
+    const installed = recall('installed'); // set just before the restart after an update
+    if (installed) {
+      remember('installed', null);
+      $('status').textContent = installed === TOOL.version ? t('updateDone', { v: installed }) : t('updateElsewhere', { v: installed });
+      if (installed !== TOOL.version) return;
+    }
+    const known = recall('newest') || TOOL.version;
+    if (canUpdate && recall('auto', true) && (Date.now() - recall('checked', 0) > 864e5 || Kit.isNewer(known, TOOL.version))) checkUpdate();
+  }
+  Object.assign(globalThis, { $, el, recall, remember, t, num, download, readText, onFiles, seal, start, showProgress, bothNames });
+  Object.defineProperty(globalThis, 'lang', { get: () => lang });
+}
+</script>
+<script>
+'use strict';
+// Reads and writes TIFF, the format most microscope software exports and browsers cannot open.
+// Follows the TIFF 6.0 specification, plus the ways ImageJ and OME store the pixel size.
+const Tiff = {
+  isTiff: (b) => b.length > 8 && ((b[0] === 0x49 && b[1] === 0x49 && b[2] === 42 && b[3] === 0) || (b[0] === 0x4d && b[1] === 0x4d && b[2] === 0 && b[3] === 42)),
+  isBigTiff: (b) => b.length > 8 && ((b[0] === 0x49 && b[1] === 0x49 && b[2] === 43) || (b[0] === 0x4d && b[1] === 0x4d && b[3] === 43)),
+
+  // Returns { layers, scale }. A layer is one picture in the file: a page, or one sample of a page with loose channels.
+  open(buffer) {
+    const v = new DataView(buffer), bytes = new Uint8Array(buffer);
+    if (Tiff.isBigTiff(bytes)) throw new TiffError('bigtiff');
+    if (!Tiff.isTiff(bytes)) throw new TiffError('broken');
+    const le = bytes[0] === 0x49, ifds = [], seen = new Set();
+    try {
+      for (let at = v.getUint32(4, le); at && !seen.has(at) && ifds.length < 5000;) {
+        seen.add(at);
+        const n = v.getUint16(at, le), tags = {};
+        for (let i = 0; i < n; i++) {
+          const p = at + 2 + i * 12, type = v.getUint16(p + 2, le), count = v.getUint32(p + 4, le);
+          const size = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 13: 4 }[type];
+          if (!size) continue;
+          const from = size * count <= 4 ? p + 8 : v.getUint32(p + 8, le);
+          if (from + size * count > buffer.byteLength) continue; // a damaged tag; a needed one is reported in read()
+          tags[v.getUint16(p, le)] = { type, count, from };
+        }
+        ifds.push(tags);
+        at = v.getUint32(at + 2 + n * 12, le);
+      }
+    } catch { if (!ifds.length) throw new TiffError('broken'); }
+    const file = { v, bytes, le };
+    const pages = ifds.filter((d) => !(Tiff.tag(file, d, 254, [0])[0] & 5)); // skip thumbnails and masks
+    if (!pages.length) throw new TiffError('broken');
+    const layers = pages.flatMap((d) => {
+      const spp = Tiff.tag(file, d, 277, [1])[0], photo = Tiff.tag(file, d, 262, [1])[0];
+      return photo <= 1 && spp > 1 && !d[338] ? Array.from({ length: spp }, (_, sample) => ({ d, sample })) : [{ d, sample: 0 }];
+    });
+    return { file, layers, scale: Tiff.scale(file, pages[0]) };
+  },
+
+  tag({ v, le }, d, id, fallback) {
+    const e = d[id];
+    if (!e) return fallback;
+    const { type, count, from } = e, out = [];
+    for (let i = 0; i < count; i++) {
+      if (type === 3) out.push(v.getUint16(from + i * 2, le));
+      else if (type === 4 || type === 13) out.push(v.getUint32(from + i * 4, le));
+      else if (type === 5) out.push(v.getUint32(from + i * 8, le) / v.getUint32(from + i * 8 + 4, le));
+      else out.push(v.getUint8(from + i));
+    }
+    return out;
+  },
+  text({ bytes }, d, id) {
+    const e = d[id];
+    if (!e) return '';
+    const raw = bytes.subarray(e.from, e.from + e.count);
+    let s;
+    try { s = new TextDecoder('utf-8', { fatal: true }).decode(raw); } catch { s = new TextDecoder('windows-1252').decode(raw); }
+    return s.replace(/\0+$/, '');
+  },
+
+  // Micrometres per pixel, and where that number came from. Null if the file does not say.
+  scale(file, d) {
+    const text = Tiff.text(file, d, 270), [x] = Tiff.tag(file, d, 282, [0]), [y] = Tiff.tag(file, d, 283, [x]), unit = Tiff.tag(file, d, 296, [2])[0];
+    const same = (a, b) => Math.abs(a - b) <= 0.005 * a;
+    const ok = (um, from) => (um > 0 && Number.isFinite(um) ? { um, from } : null);
+    if (/<OME[\s>]/.test(text)) {
+      const pixels = text.match(/<(?:\w+:)?Pixels\b[^>]*>/)?.[0] ?? '';
+      const at = (k) => pixels.match(new RegExp(`\\b${k}\\s*=\\s*["']([^"']*)["']`))?.[1];
+      const size = (k) => Number(at(k)) * (Tiff.micrometres(at(k + 'Unit') ?? 'µm') ?? NaN);
+      const [sx, sy] = [size('PhysicalSizeX'), size('PhysicalSizeY')];
+      return at('PhysicalSizeX') && (at('PhysicalSizeY') === undefined || same(sx, sy)) ? ok(sx, 'ome') : null;
+    }
+    if (/^ImageJ=/.test(text)) {
+      const u = Tiff.micrometres(text.match(/^unit=(.*)$/m)?.[1] ?? '');
+      return u && x && same(x, y) ? ok(u / x, 'imagej') : null;
+    }
+    // Without a known program, the resolution is usually a printing setting such as 72 or 300 dpi.
+    // Above 2540 dpi (10 µm per pixel) it can hardly be that, so then it is offered, with the request to check it.
+    const um = unit === 3 ? 1e4 / x : unit === 2 ? 25400 / x : NaN;
+    return um < 10 && same(x, y) ? ok(um, 'resolution') : null;
+  },
+  micrometres(unit) {
+    const u = unit.trim().replace(/\\u00[bB]5/g, 'µ').replace(/&#(?:181|x0*b5|956|x0*3bc);/gi, 'µ').replace(/μ/g, 'µ').toLowerCase();
+    return { µm: 1, um: 1, micron: 1, microns: 1, micrometer: 1, micrometre: 1, nm: 1e-3, nanometer: 1e-3, mm: 1e3, millimeter: 1e3, cm: 1e4, m: 1e6, inch: 25400, in: 25400, å: 1e-4 }[u] ?? null;
+  },
+
+  // Returns { w, h, channels: 1 or 3, data, bits, float }. White is always the highest number.
+  async read({ file, layers }, index) {
+    const { d, sample } = layers[index], tag = (id, f) => Tiff.tag(file, d, id, f), { le } = file;
+    const [w] = tag(256, [0]), [h] = tag(257, [0]), bitsAll = tag(258, [1]), bits = bitsAll[0], compression = tag(259, [1])[0], photo = tag(262, [1])[0];
+    const spp = tag(277, [1])[0], planar = tag(284, [1])[0] === 2, predictor = tag(317, [1])[0], format = tag(339, [1])[0];
+    if (!w || !h) throw new TiffError('broken');
+    if (![1, 5, 8, 32773, 32946].includes(compression)) throw new TiffError('compression');
+    if (![0, 1, 2, 3].includes(photo) || (photo === 2 && spp < 3) || bitsAll.some((b) => b !== bits) || (format === 2)) throw new TiffError('kind');
+    const float = format === 3;
+    if (!(float ? bits === 32 : bits === 8 || bits === 16 || bits === 32) || (photo === 3 && bits > 16)) throw new TiffError('bits');
+    if (![1, 2].includes(predictor) || (predictor === 2 && float) || (predictor === 2 && bits === 32)) throw new TiffError('compression');
+    if (w > 16384 || h > 16384 || w * h > 2e8) throw new TiffError('large');
+
+    const tiled = !!d[322], tw = tiled ? tag(322)[0] : w, th = tiled ? tag(323)[0] : Math.min(tag(278, [h])[0], h);
+    const starts = tag(tiled ? 324 : 273), counts = tag(tiled ? 325 : 279, null);
+    if (!starts || !tw || !th) throw new TiffError('broken');
+    const across = Math.ceil(w / tw), down = Math.ceil(h / th), each = planar ? 1 : spp, B = bits / 8;
+    const channels = photo === 2 ? 3 : 1, picks = channels === 3 ? [0, 1, 2] : [sample];
+    const Type = float ? Float32Array : bits === 8 ? Uint8Array : bits === 16 ? Uint16Array : Uint32Array;
+    const data = new Type(w * h * channels);
+    for (let plane = 0; plane < (planar ? spp : 1); plane++) {
+      if (planar && !picks.includes(plane)) continue;
+      for (let k = 0; k < across * down; k++) {
+        const i = plane * across * down + k, x0 = (k % across) * tw, y0 = Math.floor(k / across) * th;
+        const rows = tiled ? th : Math.min(th, h - y0), rowBytes = tw * each * B, need = rows * rowBytes;
+        const size = counts ? counts[i] : need;
+        if (starts[i] === undefined || starts[i] + (compression === 1 ? Math.max(size, need) : 0) > file.bytes.length) throw new TiffError('broken');
+        let raw = file.bytes.subarray(starts[i], starts[i] + size);
+        if (compression === 1) raw = file.bytes.subarray(starts[i], starts[i] + need);
+        else if (compression === 5) raw = Tiff.lzw(raw, need);
+        else if (compression === 32773) raw = Tiff.packBits(raw, need);
+        else raw = await Tiff.inflate(raw, need);
+        const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+        const at = float ? (p) => view.getFloat32(p, le) : bits === 8 ? (p) => raw[p] : bits === 16 ? (p) => view.getUint16(p, le) : (p) => view.getUint32(p, le);
+        const row = new Type(tw * each), mask = 2 ** bits - 1;
+        for (let y = 0; y < rows && y0 + y < h; y++) {
+          for (let n = 0; n < row.length; n++) row[n] = at(y * rowBytes + n * B);
+          if (predictor === 2) for (let n = each; n < row.length; n++) row[n] = (row[n] + row[n - each]) & mask;
+          for (let x = 0; x < tw && x0 + x < w; x++) {
+            const to = ((y0 + y) * w + x0 + x) * channels;
+            if (planar) data[to + (channels === 3 ? plane : 0)] = row[x];
+            else for (let c = 0; c < channels; c++) data[to + c] = row[x * each + picks[c]];
+          }
+        }
+      }
+    }
+    if (photo === 3) return Tiff.palette(data, w, h, tag(320, []));
+    if (photo === 0) { const top = float ? data.reduce((a, b) => Math.max(a, b), -Infinity) : 2 ** bits - 1; for (let i = 0; i < data.length; i++) data[i] = top - data[i]; }
+    return { w, h, channels, data, bits, float };
+  },
+  palette(index, w, h, map) {
+    const n = map.length / 3, data = new Uint8Array(w * h * 3);
+    if (!n) throw new TiffError('broken');
+    // Some programs store the colours as 0 to 255 instead of 0 to 65535.
+    const shift = map.some((x) => x > 255) ? 8 : 0;
+    for (let i = 0; i < index.length; i++) for (let c = 0; c < 3; c++) data[i * 3 + c] = map[index[i] + c * n] >> shift;
+    return { w, h, channels: 3, data, bits: 8, float: false };
+  },
+
+  async inflate(raw, need) {
+    const out = new Uint8Array(need);
+    let at = 0;
+    try {
+      const reader = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+      for (let r; at < need && !(r = await reader.read()).done;) { const part = r.value.subarray(0, need - at); out.set(part, at); at += part.length; }
+      reader.cancel().catch(() => {});
+    } catch { /* bytes after the picture data give an error too; only a shortage is a problem */ }
+    if (at < need) throw new TiffError('broken');
+    return out;
+  },
+  packBits(raw, need) {
+    const out = new Uint8Array(need);
+    let at = 0;
+    for (let i = 0; i < raw.length && at < need;) {
+      const n = (raw[i++] << 24) >> 24;
+      if (n >= 0) { out.set(raw.subarray(i, i + Math.min(n + 1, need - at)), at); i += n + 1; at += n + 1; }
+      else if (n !== -128) { out.fill(raw[i++], at, Math.min(at + 1 - n, need)); at += 1 - n; }
+    }
+    if (at < need) throw new TiffError('broken');
+    return out;
+  },
+  lzw(raw, need) {
+    const out = new Uint8Array(need), prefix = new Uint16Array(4097), last = new Uint8Array(4097), length = new Uint16Array(4097);
+    for (let i = 0; i < 256; i++) { last[i] = i; length[i] = 1; }
+    let at = 0, next = 258, width = 9, old = -1, bits = 0, have = 0;
+    const write = (code) => { // writes the bytes of a code and returns the first one
+      const n = length[code];
+      let c = code;
+      for (let i = n - 1; i >= 0; i--) { if (at + i < need) out[at + i] = last[c]; if (i) c = prefix[c]; }
+      at += n;
+      return last[c];
+    };
+    for (let i = 0; at < need;) {
+      while (have < width && i < raw.length) { bits = ((bits << 8) | raw[i++]) & 0xffffff; have += 8; }
+      if (have < width) break;
+      const code = (bits >> (have - width)) & ((1 << width) - 1);
+      have -= width;
+      if (code === 257) break;
+      if (code === 256) { next = 258; width = 9; old = -1; continue; }
+      if (old < 0) { if (code > 255) throw new TiffError('broken'); write(code); }
+      else {
+        if (code > next || next > 4096) throw new TiffError('broken');
+        prefix[next] = old;
+        length[next] = length[old] + 1;
+        if (code < next) last[next] = write(code);
+        else { let c = old; while (length[c] > 1) c = prefix[c]; last[next] = last[c]; write(code); }
+        next++;
+      }
+      old = code;
+      width = next >= 2047 ? 12 : next >= 1023 ? 11 : next >= 511 ? 10 : 9;
+    }
+    if (at < need) throw new TiffError('broken');
+    return out;
+  },
+
+  // An uncompressed RGB file with its resolution, from RGBA pixels.
+  write(rgba, w, h, dpi) {
+    const head = 8 + 2 + 12 * 12 + 4 + 6 + 16, size = w * h * 3, buffer = new ArrayBuffer(head + size), v = new DataView(buffer), out = new Uint8Array(buffer);
+    const extra = 8 + 2 + 12 * 12 + 4;
+    v.setUint16(0, 0x4949); v.setUint16(2, 42, true); v.setUint32(4, 8, true); v.setUint16(8, 12, true);
+    [[256, 4, 1, w], [257, 4, 1, h], [258, 3, 3, extra], [259, 3, 1, 1], [262, 3, 1, 2], [273, 4, 1, head], [277, 3, 1, 3], [278, 4, 1, h], [279, 4, 1, size], [282, 5, 1, extra + 6], [283, 5, 1, extra + 14], [296, 3, 1, 2]]
+      .forEach(([id, type, count, value], i) => { const p = 10 + i * 12; v.setUint16(p, id, true); v.setUint16(p + 2, type, true); v.setUint32(p + 4, count, true); v.setUint32(p + 8, value, true); });
+    for (let i = 0; i < 3; i++) v.setUint16(extra + i * 2, 8, true);
+    for (const p of [extra + 6, extra + 14]) { v.setUint32(p, dpi, true); v.setUint32(p + 4, 1, true); }
+    for (let i = 0, p = head; i < w * h * 4; i += 4) { out[p++] = rgba[i]; out[p++] = rgba[i + 1]; out[p++] = rgba[i + 2]; }
+    return buffer;
+  },
+};
+class TiffError extends Error { constructor(code) { super(code); this.code = code; } }
+globalThis.Tiff = Tiff;
+globalThis.TiffError = TiffError;
+</script>
+<script>
+'use strict';
+// Finds and measures cells, without anything from the screen, so that test.js can run it.
+// Steps: one grey picture in which cells are light -> level the background -> threshold -> fill holes ->
+// split touching cells on their shape (watershed on the distance to the edge) -> measure.
+const Calc = {
+  // The settings a photo starts with. diameter 0 = estimate from the photo.
+  defaults: { source: 'auto', cells: 'auto', diameter: 0, level: 0, split: 0, min: 0.25, edge: 'all' },
+
+  // ---------- small helpers ----------
+  clamp: (x, a, b) => Math.min(b, Math.max(a, x)),
+  quantile(list, q) {
+    if (!list.length) return 0;
+    const s = Float64Array.from(list).sort(), i = (s.length - 1) * q, k = Math.floor(i);
+    return s[k] + (s[Math.min(k + 1, s.length - 1)] - s[k]) * (i - k);
+  },
+  sd(list) {
+    if (list.length < 2) return null;
+    const m = list.reduce((a, b) => a + b, 0) / list.length;
+    return Math.sqrt(list.reduce((a, b) => a + (b - m) ** 2, 0) / (list.length - 1));
+  },
+  histogram(a, top, bins = 256) {
+    const n = new Float64Array(bins), k = (bins - 1) / (top || 1);
+    for (let i = 0; i < a.length; i++) n[Calc.clamp(Math.round(a[i] * k), 0, bins - 1)]++;
+    return n;
+  },
+  otsu(n) { // returns the bin that splits the histogram best, and how well (0 to 1)
+    let total = 0, sum = 0, sq = 0;
+    n.forEach((c, i) => { total += c; sum += c * i; sq += c * i * i; });
+    let w = 0, s = 0, best = 0, at = 0, last = 0;
+    for (let i = 0; i < n.length - 1; i++) {
+      w += n[i]; s += n[i] * i;
+      if (!w || w === total) continue;
+      const between = w * (total - w) * (s / w - (sum - s) / (total - w)) ** 2;
+      if (between > best * (1 + 1e-12)) { best = between; at = last = i; } else if (between >= best * (1 - 1e-12)) last = i;
+    }
+    const variance = sq * total - sum * sum;
+    return { at: (at + last) / 2 + 0.5, quality: variance > 0 ? best / variance : 0 };
+  },
+  blur(a, w, h, sigma) { // three box blurs, close to a Gaussian
+    if (sigma < 0.3) return a;
+    const r = Math.max(1, Math.round((Math.sqrt(4 * sigma * sigma + 1) - 1) / 2)), k = 1 / (2 * r + 1);
+    let from = Float32Array.from(a), to = new Float32Array(a.length);
+    const sums = new Float64Array(w);
+    for (let turn = 0; turn < 3; turn++) {
+      for (let y = 0; y < h; y++) {
+        const o = y * w, end = o + w - 1;
+        let s = from[o] * (r + 1);
+        for (let i = 1; i <= r; i++) s += from[Math.min(end, o + i)];
+        for (let x = 0; x < w; x++) { to[o + x] = s * k; s += from[Math.min(end, o + x + r + 1)] - from[Math.max(o, o + x - r)]; }
+      }
+      [from, to] = [to, from];
+      for (let x = 0; x < w; x++) { sums[x] = from[x] * (r + 1); for (let i = 1; i <= r; i++) sums[x] += from[Math.min(h - 1, i) * w + x]; }
+      for (let y = 0; y < h; y++) {
+        const o = y * w, add = Math.min(h - 1, y + r + 1) * w, drop = Math.max(0, y - r) * w;
+        for (let x = 0; x < w; x++) { to[o + x] = sums[x] * k; sums[x] += from[add + x] - from[drop + x]; }
+      }
+      [from, to] = [to, from];
+    }
+    return from;
+  },
+
+  // ---------- 1. one grey picture, cells light ----------
+  channel(rgba, name) {
+    const n = rgba.length / 4, out = new Float32Array(n), c = { red: 0, green: 1, blue: 2 }[name];
+    for (let i = 0, p = 0; i < n; i++, p += 4) out[i] = c === undefined ? 0.299 * rgba[p] + 0.587 * rgba[p + 1] + 0.114 * rgba[p + 2] : rgba[p + c];
+    return out;
+  },
+  // The background is the narrow peak in the histogram. A dark one means fluorescence, a light one a stained photo.
+  // If the photo goes both clearly lighter and clearly darker than its background, the cells are unstained and show as outlines.
+  stained(rgba) { // does the colour itself change over the photo, or is it one tint?
+    const list = [];
+    for (let p = 0; p < rgba.length; p += 4 * 53) list.push(rgba[p] - rgba[p + 1], 500 + rgba[p + 2] - rgba[p + 1]);
+    return Math.max(...[0, 1].map((k) => { const one = list.filter((_, i) => i % 2 === k); return Calc.quantile(one, 0.95) - Calc.quantile(one, 0.05); })) > 16;
+  },
+  kind(grey, stained = false) {
+    const n = Calc.blur(Calc.histogram(grey, 255), 256, 1, 2), at = n.indexOf(n.reduce((a, b) => Math.max(a, b))), some = grey.filter((_, i) => i % 13 === 0);
+    const up = Calc.quantile(some, 0.985) - at, down = at - Calc.quantile(some, 0.015);
+    if (!stained && at > 60 && at < 215 && Math.min(up, down) > 4 && Math.max(up, down) < 5 * Math.min(up, down)) return 'outline';
+    return at < 100 ? 'light' : 'dark';
+  },
+  signal(rgba, w, h, { source, cells }, diameter = 20) {
+    let colour = false;
+    for (let p = 0; p < rgba.length && !colour; p += 4 * 97) colour = Math.max(rgba[p], rgba[p + 1], rgba[p + 2]) - Math.min(rgba[p], rgba[p + 1], rgba[p + 2]) > 12;
+    const kind = cells === 'auto' ? Calc.kind(Calc.channel(rgba, 'grey'), Calc.stained(rgba)) : cells;
+    let name = source;
+    if (source === 'auto') {
+      name = 'grey';
+      if (colour) {
+        let best = -1;
+        for (const c of ['grey', 'red', 'green', 'blue']) {
+          const a = Calc.channel(rgba, c), n = Calc.histogram(a, 255), { quality } = Calc.otsu(n);
+          const spread = Calc.quantile(a.filter((_, i) => i % 31 === 0), 0.98) - Calc.quantile(a.filter((_, i) => i % 31 === 0), 0.02);
+          if (quality * spread > best) { best = quality * spread; name = c; }
+        }
+      }
+    }
+    const s = Calc.channel(rgba, name);
+    if (kind === 'dark') for (let i = 0; i < s.length; i++) s[i] = 255 - s[i];
+    if (kind !== 'outline') return { s, kind, name };
+    // Unstained: how much the brightness varies around each pixel. The background is even, a cell is not.
+    const even = Calc.blur(s, w, h, diameter * 1.5), square = s.map((v, i) => (v - even[i]) ** 2), rough = Calc.blur(square, w, h, Math.max(1, diameter * Calc.tune.rough));
+    const fine = Calc.blur(s, w, h, diameter * Calc.tune.fineHalo).map((v, i) => v - even[i]), most = Calc.quantile(fine.filter((_, i) => i % 7 === 0), 0.99);
+    return { s: rough.map((v) => Math.min(255, 3 * Math.sqrt(v))), kind, name, halo: fine.map((v) => (v > most * Calc.tune.halo ? 1 : 0)) };
+  },
+
+  // ---------- 2. level the background ----------
+  // The low end of every tile, smoothed over the neighbours; that follows uneven light but not the cells.
+  level(s, w, h, size, signed = false) {
+    const nx = Math.max(1, Math.round(w / size)), ny = Math.max(1, Math.round(h / size)), low = new Float32Array(nx * ny);
+    const stride = Math.max(1, Math.floor(size / 40));
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const v = [];
+      for (let y = Math.floor(j * h / ny); y < (j + 1) * h / ny; y += stride) for (let x = Math.floor(i * w / nx); x < (i + 1) * w / nx; x += stride) v.push(s[y * w + x] ?? 0);
+      low[j * nx + i] = Calc.quantile(v, 0.1);
+    }
+    const mid = Calc.quantile(low, 0.5), smooth = new Float32Array(low.length);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const near = [];
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (i + a >= 0 && i + a < nx && j + b >= 0 && j + b < ny) near.push(low[(j + b) * nx + i + a]);
+      smooth[j * nx + i] = near.length > 1 ? Calc.quantile(near, 0.4) : mid;
+    }
+    const out = new Float32Array(s.length);
+    for (let y = 0; y < h; y++) {
+      const fy = Calc.clamp((y + 0.5) * ny / h - 0.5, 0, ny - 1), j = Math.min(ny - 1, Math.floor(fy)), j2 = Math.min(ny - 1, j + 1), v = fy - j;
+      for (let x = 0; x < w; x++) {
+        const fx = Calc.clamp((x + 0.5) * nx / w - 0.5, 0, nx - 1), i = Math.min(nx - 1, Math.floor(fx)), i2 = Math.min(nx - 1, i + 1), u = fx - i;
+        const bg = (smooth[j * nx + i] * (1 - u) + smooth[j * nx + i2] * u) * (1 - v) + (smooth[j2 * nx + i] * (1 - u) + smooth[j2 * nx + i2] * u) * v;
+        out[y * w + x] = signed ? s[y * w + x] - bg : Math.max(0, s[y * w + x] - bg);
+      }
+    }
+    return out;
+  },
+
+  // ---------- 3. which pixels are cell ----------
+  // level: -1 to 1, from strict to generous. Dim cells next to bright ones count too, so the split is made on the square root.
+  threshold(flat, w, h, diameter, level, kind = 'light') {
+    const T = Calc.tune[kind];
+    // A few very bright cells would push the limit above the pale ones, so brightness is capped at that of an ordinary cell.
+    const some = flat.filter((_, i) => i % 7 === 0), high = Calc.quantile(some, 0.998) || 1;
+    const first = Calc.otsu(Calc.histogram(some.map((v) => Math.sqrt(Math.min(v, high))), Math.sqrt(high))).at / 255;
+    const top = Math.min(high, T.cap * Calc.quantile(some.filter((v) => v > first * first * high), 0.5)) || high;
+    const root = Float32Array.from(flat, (v) => Math.sqrt(Math.min(v, top) / top));
+    const noise = Calc.noise(flat);
+    const global = Math.max(Calc.otsu(Calc.histogram(root, 1)).at / 255, Math.sqrt(Math.min(1, 4 * noise / top)));
+    const g = Calc.clamp(global * T.gain * 2 ** (-level * 1.5), 0.02, 0.98);
+    // The edge of a cell lies where the brightness is about half that of the cell itself, also next to brighter ones.
+    const near = Calc.blur(root, w, h, diameter * Calc.tune.local), mask = new Uint8Array(w * h);
+    const peak = Calc.highest(Calc.blur(root, w, h, diameter * 0.1), w, h, Math.round(diameter * Calc.tune.reach));
+    for (let i = 0; i < mask.length; i++) mask[i] = root[i] > g && root[i] > near[i] * T.ratio && root[i] > peak[i] * T.half ? 1 : 0;
+    return { mask, root, at: g };
+  },
+  highest(a, w, h, r) { // the highest value within r pixels, horizontally and vertically
+    const line = (from, to, o, step, n) => {
+      const q = new Int32Array(n);
+      let head = 0, tail = 0;
+      for (let i = 0; i < n + r; i++) {
+        if (i < n) { const v = from[o + i * step]; while (tail > head && from[o + q[tail - 1] * step] <= v) tail--; q[tail++] = i; }
+        if (i >= r) { while (q[head] < i - 2 * r) head++; to[o + (i - r) * step] = from[o + q[head] * step]; }
+      }
+    };
+    const one = new Float32Array(a.length), two = new Float32Array(a.length);
+    for (let y = 0; y < h; y++) line(a, one, y * w, 1, w);
+    for (let x = 0; x < w; x++) line(one, two, x, w, h);
+    return two;
+  },
+  // Set on the training photos of three published collections (see the README), never on the photos used for the final test.
+  tune: {
+    // cap: how far above an ordinary cell brightness still counts; ratio: least brightness compared with the surroundings;
+    // half: least brightness compared with the brightest spot nearby; gain: factor on the global limit; neck: see split().
+    light: { cap: 2, ratio: 0.8, half: 0.75, gain: 1, neck: 0.92 },
+    dark: { cap: 1.5, ratio: 0, half: 0.6, gain: 0.9, neck: 0.96 },
+    outline: { cap: 1.5, ratio: 0, half: 0.4, gain: 1, neck: 0.92 },
+    // Parts of a cell width, unless stated otherwise.
+    local: 1, reach: 0.4, fine: 0.08, wide: 0.4, smooth: 0.06, rough: 0.08, fineHalo: 0.04,
+    halo: 0.28, rim: 2, small: 0.45, // halo: part of the brightest rim; rim: in units of rough; small: part of the radius
+    size: 26, begin: 40, mid: 0.35, // size: pixels per cell while working; begin and mid: see estimate()
+  },
+  noise(a) { // from the lower half: the background without the cells
+    const some = a.filter((_, i) => i % 7 === 0), m = Calc.quantile(some, 0.25);
+    return 1.4826 * Calc.quantile(some.filter((v) => v <= 2 * m + 1).map((v) => Math.abs(v - m)), 0.5);
+  },
+  // Opens the mask (removes threads and specks) and fills holes smaller than a cell.
+  tidy(mask, w, h, diameter) {
+    const r = Math.max(0.8, diameter * 0.08);
+    const inside = Calc.distance(mask, w, h), core = Uint8Array.from(inside, (d) => (d > r ? 0 : 1)), back = Calc.distance(core, w, h);
+    const out = Uint8Array.from(back, (d) => (d <= r ? 1 : 0));
+    const most = diameter * diameter * 0.8, seen = new Uint8Array(w * h), stack = [];
+    for (let i = 0; i < out.length; i++) {
+      if (out[i] || seen[i]) continue;
+      const hole = [];
+      let edge = false;
+      seen[i] = 1; stack.push(i);
+      while (stack.length) {
+        const p = stack.pop(), x = p % w, y = (p - x) / w;
+        if (hole.length <= most) hole.push(p);
+        if (!x || !y || x === w - 1 || y === h - 1) edge = true;
+        if (x && !out[p - 1] && !seen[p - 1]) { seen[p - 1] = 1; stack.push(p - 1); }
+        if (x < w - 1 && !out[p + 1] && !seen[p + 1]) { seen[p + 1] = 1; stack.push(p + 1); }
+        if (y && !out[p - w] && !seen[p - w]) { seen[p - w] = 1; stack.push(p - w); }
+        if (y < h - 1 && !out[p + w] && !seen[p + w]) { seen[p + w] = 1; stack.push(p + w); }
+      }
+      if (!edge && hole.length <= most) for (const p of hole) out[p] = 1;
+    }
+    return out;
+  },
+  // Exact distance from every pixel in the mask to the nearest pixel outside it (Felzenszwalb and Huttenlocher, 2012).
+  // The edge of the photo does not count as outside, so a cell that is cut off keeps its shape.
+  distance(mask, w, h) {
+    const INF = 1e12, d = new Float64Array(w * h), n = Math.max(w, h), f = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
+    for (let i = 0; i < d.length; i++) d[i] = mask[i] ? INF : 0;
+    const line = (o, step, length) => {
+      let k = 0;
+      for (let q = 0; q < length; q++) f[q] = d[o + q * step];
+      v[0] = 0; z[0] = -Infinity; z[1] = Infinity;
+      for (let q = 1; q < length; q++) {
+        let s;
+        do { s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); } while (s <= z[k] && --k >= 0);
+        k++; v[k] = q; z[k] = s; z[k + 1] = Infinity;
+      }
+      k = 0;
+      for (let q = 0; q < length; q++) { while (z[k + 1] < q) k++; d[o + q * step] = (q - v[k]) ** 2 + f[v[k]]; }
+    };
+    for (let x = 0; x < w; x++) line(x, w, h);
+    for (let y = 0; y < h; y++) line(y * w, 1, w);
+    return Float32Array.from(d, (x) => Math.min(1e5, Math.sqrt(x)));
+  },
+
+  // ---------- 4. split touching cells ----------
+  // Fills from the middle of every cell outwards. Where two meet, they stay apart only if the neck between them is clearly
+  // narrower than the smaller of the two. split: -1 (hardly ever) to 1 (quickly).
+  split(mask, root, w, h, diameter, split, glow = 1, kind = 'light') {
+    const far = Calc.distance(mask, w, h), fine = Calc.blur(root, w, h, diameter * Calc.tune.fine), wide = Calc.blur(root, w, h, diameter * Calc.tune.wide);
+    for (let i = 0; i < far.length; i++) if (mask[i]) far[i] *= Calc.clamp(fine[i] / (wide[i] + 0.02), 0.5, 2) ** glow;
+    const d = Calc.blur(far, w, h, diameter * Calc.tune.smooth);
+    const neck = Calc.clamp(Calc.tune[kind].neck + split * 0.14, 0.4, 0.995), small = diameter / 2 * Calc.tune.small;
+    const steps = 1024, most = d.reduce((a, b) => Math.max(a, b), 1), bin = (i) => steps - 1 - Math.min(steps - 1, Math.floor(d[i] / most * steps));
+    const start = new Uint32Array(steps + 1);
+    for (let i = 0; i < d.length; i++) if (mask[i]) start[bin(i) + 1]++;
+    for (let i = 0; i < steps; i++) start[i + 1] += start[i];
+    const order = new Uint32Array(start[steps]), fill = start.slice();
+    for (let i = 0; i < d.length; i++) if (mask[i]) order[fill[bin(i)]++] = i;
+    const label = new Int32Array(w * h), parent = [0], peak = [0];
+    const find = (a) => { while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; };
+    for (const p of order) {
+      const x = p % w, y = (p - x) / w;
+      let mine = 0, near = 0, top = -1;
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+        if (x + a < 0 || y + b < 0 || x + a >= w || y + b >= h) continue;
+        const l = label[p + b * w + a];
+        if (!l) continue;
+        if (d[p + b * w + a] > top) { top = d[p + b * w + a]; near = l; }
+        const other = find(l);
+        if (!mine) { mine = other; continue; }
+        if (other === mine) continue;
+        const [lo, hi] = peak[other] < peak[mine] ? [other, mine] : [mine, other];
+        if (d[p] > neck * peak[lo] || peak[lo] < small) { parent[lo] = hi; mine = hi; } else mine = hi;
+      }
+      if (!mine) { mine = parent.length; parent.push(mine); peak.push(d[p]); }
+      label[p] = near || mine;
+    }
+    const names = new Int32Array(parent.length);
+    const peaks = [0];
+    for (let i = 0; i < label.length; i++) if (label[i]) { const r = find(label[i]); if (!names[r]) { names[r] = peaks.length; peaks.push(peak[r]); } label[i] = names[r]; }
+    return { label, count: peaks.length - 1, peak: peaks };
+  },
+
+  // ---------- 5. measure ----------
+  measure(label, count, w, h, rgba) {
+    const cells = Array.from({ length: count }, () => ({ area: 0, x: 0, y: 0, r: 0, g: 0, b: 0, sides: 0 }));
+    for (let i = 0; i < label.length; i++) {
+      if (!label[i]) continue;
+      const c = cells[label[i] - 1], x = i % w, y = (i - x) / w;
+      c.area++; c.x += x; c.y += y; c.r += rgba[i * 4]; c.g += rgba[i * 4 + 1]; c.b += rgba[i * 4 + 2];
+      c.sides |= (x ? 0 : 1) | (y ? 0 : 2) | (x < w - 1 ? 0 : 4) | (y < h - 1 ? 0 : 8); // left, top, right, bottom
+    }
+    cells.forEach((c, i) => { c.id = i + 1; for (const k of ['x', 'y', 'r', 'g', 'b']) c[k] /= c.area; c.x += 0.5; c.y += 0.5; });
+    return cells;
+  },
+  // Gives every cell its outline: walks along the pixel edges from the top left corner, with the cell on the right, then smooths the steps.
+  trace(label, w, h, cells, k) {
+    const wanted = new Map(cells.map((c) => [c.id, c])), at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : label[y * w + x]);
+    for (let i = 0; i < label.length && wanted.size; i++) {
+      const c = wanted.get(label[i]);
+      if (!c) continue;
+      wanted.delete(c.id);
+      const x0 = i % w, y0 = (i - x0) / w, pts = [];
+      let x = x0, y = y0, dir = 0; // 0 right, 1 down, 2 left, 3 up
+      do {
+        pts.push([x, y]);
+        x += [1, 0, -1, 0][dir]; y += [0, 1, 0, -1][dir];
+        const left = [at(x, y - 1), at(x, y), at(x - 1, y), at(x - 1, y - 1)][dir] === c.id, right = [at(x, y), at(x - 1, y), at(x - 1, y - 1), at(x, y - 1)][dir] === c.id;
+        if (left) dir = (dir + 3) % 4; else if (!right) dir = (dir + 1) % 4;
+      } while (x !== x0 || y !== y0);
+      const n = pts.length, r = n > 24 ? 2 : 1;
+      c.outline = pts.map((_, j) => {
+        let a = 0, b = 0;
+        for (let q = -r; q <= r; q++) { const p = pts[(j + q + n) % n]; a += p[0]; b += p[1]; }
+        return [a / (2 * r + 1) / k, b / (2 * r + 1) / k];
+      }).filter((_, j) => n < 16 || j % 2 === 0);
+    }
+  },
+  // Makes the picture smaller by averaging; k is the new size over the old one.
+  shrink(rgba, w, h, k) {
+    if (k >= 1) return { rgba, w, h, k: 1 };
+    const W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k)), sum = new Float32Array(W * H * 4), out = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < h; y++) {
+      const Y = Math.min(H - 1, Math.floor(y * H / h)) * W;
+      for (let x = 0; x < w; x++) {
+        const q = (Y + Math.min(W - 1, Math.floor(x * W / w))) * 4, p = (y * w + x) * 4;
+        sum[q] += rgba[p]; sum[q + 1] += rgba[p + 1]; sum[q + 2] += rgba[p + 2]; sum[q + 3]++;
+      }
+    }
+    for (let q = 0; q < sum.length; q += 4) { for (let c = 0; c < 3; c++) out[q + c] = sum[q + c] / sum[q + 3]; out[q + 3] = 255; }
+    return { rgba: out, w: W, h: H, k: W / w };
+  },
+  pieces({ rgba, w, h }, d, o) {
+    const { s, kind, halo } = Calc.signal(rgba, w, h, o, d);
+    const soft = Calc.blur(s, w, h, Math.max(0.7, d * 0.04)), flat = Calc.level(soft, w, h, Math.max(48, d * 5, Math.max(w, h) / 8));
+    const { mask, root } = Calc.threshold(flat, w, h, d, o.level, kind);
+    if (halo) { // the bright rim around an unstained cell keeps it apart from the next one; what lies outside the rim goes too
+      const deep = Calc.distance(mask, w, h), rim = Calc.tune.rim * Math.max(1, d * Calc.tune.rough) + 1;
+      for (let i = 0; i < mask.length; i++) if (halo[i] || deep[i] < rim) mask[i] = 0;
+    }
+    const clean = Calc.tidy(mask, w, h, d);
+    const { label, count, peak } = Calc.split(clean, root, w, h, d, o.split, halo ? 0 : 1, kind);
+    return { label, peak, cells: Calc.measure(label, count, w, h, rgba) };
+  },
+  // The usual cell width, from the widest circle that fits in each piece; clumps hardly raise that. Weighted by surface, so dust does not count.
+  // Starts on a small copy, and takes a larger one if the cells turn out to be tiny.
+  estimate(rgba, w, h, o) {
+    const size = Math.max(w, h);
+    for (let side = 480; ; side *= 2) {
+      const pic = Calc.shrink(rgba, w, h, side / size), long = Math.max(pic.w, pic.h);
+      let d = Math.max(8, long / Calc.tune.begin);
+      for (let turn = 0; turn < 4; turn++) {
+        const { cells, peak } = Calc.pieces(pic, d, o);
+        const list = cells.filter((c) => c.area >= 12).map((c) => ({ a: Math.min(c.area, 4 * peak[c.id] ** 2), r: peak[c.id] })).sort((a, b) => a.r - b.r);
+        const part = list.reduce((a, c) => a + c.a, 0) * Calc.tune.mid;
+        let sum = 0;
+        const next = list.length ? Calc.clamp(2 * list.find((c) => (sum += c.a) >= part).r, 5, long / 2) : long / 25;
+        const done = Math.abs(next - d) < d * 0.07;
+        d = next;
+        if (done) break;
+      }
+      if (d >= 13 || pic.k === 1 || side > 3000) return Math.max(3, Math.round(d / pic.k));
+    }
+  },
+  // ---------- which cells count, and corrections ----------
+  box(c) {
+    if (!c.outline) return [c.x, c.y, c.x, c.y];
+    let [a, b, d, e] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const [x, y] of c.outline) { a = Math.min(a, x); b = Math.min(b, y); d = Math.max(d, x); e = Math.max(e, y); }
+    return [a, b, d, e];
+  },
+  // frame: [left, top, right, bottom]. rule: all = the middle of the cell lies in the frame; whole = nothing touches the edge;
+  // two = cells on the left and top edge count, cells on the right and bottom edge do not (the usual rule for a counting frame).
+  counts(c, [l, t, r, b], rule, slack = 0) {
+    const [x0, y0, x1, y1] = Calc.box(c);
+    if (rule === 'two') return x1 > l && y1 > t && x1 < r - slack && y1 < b - slack;
+    if (rule === 'whole') return x0 > l + slack && y0 > t + slack && x1 < r - slack && y1 < b - slack;
+    return c.x >= l && c.x < r && c.y >= t && c.y < b;
+  },
+  inside(c, x, y, reach) {
+    if (!c.outline) return Math.hypot(c.x - x, c.y - y) <= reach;
+    let odd = false;
+    for (let i = 0, j = c.outline.length - 1; i < c.outline.length; j = i++) {
+      const [a, b] = c.outline[i], [d, e] = c.outline[j];
+      if (b > y !== e > y && x < (d - a) * (y - b) / (e - b) + a) odd = !odd;
+    }
+    return odd;
+  },
+  // Puts the corrections of the person on top of what was found. They are kept by position, so they survive a new count with other settings.
+  // group: 0 to 3; in a blood smear the program fills in 0 to 2 itself. A sort gives every cell without a group of its own the group whose colour is nearest.
+  correct(found, edits, reach) {
+    let cells = found.map((c) => ({ ...c, group: c.group ?? 0, own: false }));
+    const hit = (x, y) => cells.findLast((c) => !c.outline && Calc.inside(c, x, y, reach)) ?? cells.find((c) => c.outline && Calc.inside(c, x, y, reach));
+    for (const e of edits) {
+      if (e.kind === 'add') { if (!hit(e.x, e.y)) cells.push({ x: e.x, y: e.y, area: null, group: e.group, own: true }); }
+      else if (e.kind === 'sort') { for (const c of cells) if (!c.own && c.area !== null) c.group = Calc.nearest(c, e.colours); }
+      else {
+        const c = hit(e.x, e.y);
+        if (!c) continue;
+        if (e.kind === 'drop') cells = cells.filter((o) => o !== c); else { c.group = e.group; c.own = true; }
+      }
+    }
+    return cells;
+  },
+  nearest(c, colours) {
+    let best = 0, least = Infinity;
+    colours.forEach((k, g) => { const d = k ? (k[0] - c.r) ** 2 + (k[1] - c.g) ** 2 + (k[2] - c.b) ** 2 : Infinity; if (d < least) { least = d; best = g; } });
+    return best;
+  },
+  // The mean colour per group, from the cells that the person put in a group. Null if fewer than two groups have an example.
+  examples(cells) {
+    const colours = [0, 1, 2, 3].map((g) => {
+      const own = cells.filter((c) => c.own && c.group === g && c.area !== null);
+      return own.length ? ['r', 'g', 'b'].map((k) => own.reduce((a, c) => a + c[k], 0) / own.length) : null;
+    });
+    return colours.filter(Boolean).length > 1 ? colours : null;
+  },
+
+  // Everything together. rgba: the pixels; options: see defaults. The work is done on a copy in which a cell is about 26 pixels wide.
+  // Positions and sizes are in pixels of the photo itself; label belongs to the copy, which is k times the size.
+  find(rgba, w, h, options = {}) {
+    if (options.cells === 'smear') return Calc.smear(rgba, w, h, { ...Calc.defaults, ...options });
+    const o = { ...Calc.defaults, ...options }, first = Calc.signal(...Object.values(Calc.shrink(rgba, w, h, 800 / Math.max(w, h))).slice(0, 3), o);
+    o.cells = first.kind; o.source = first.name;
+    const diameter = o.diameter || Calc.estimate(rgba, w, h, o);
+    const pic = Calc.shrink(rgba, w, h, Math.min(Calc.tune.size / diameter, Math.sqrt(4e6 / (w * h)))), { k } = pic, d = diameter * k, { label, cells } = Calc.pieces(pic, d, o);
+    const full = Math.PI * d * d / 4, kept = cells.filter((c) => c.area >= full * o.min * (c.sides ? 0.5 : 1));
+    Calc.trace(label, pic.w, pic.h, kept, k);
+    for (const c of kept) { c.x /= k; c.y /= k; c.area /= k * k; }
+    return { cells: kept, label, w: pic.w, h: pic.h, k, diameter, kind: first.kind, source: first.name };
+  },
+};
+globalThis.Calc = Calc;
+</script>
+<script>
+'use strict';
+// Blood smears: red cells, white cells and platelets, each counted on its own.
+// Red cells lie over each other in a smear, which a watershed can't take apart. But every red cell keeps its own round edge, also where it lies
+// under another one. So here the edge is what counts: a circle is a red cell if enough of its edge can be seen in the photo.
+// White cells and platelets are found on colour: Giemsa-like stains make them take up red light, which red cells hardly do.
+Object.assign(Calc, {
+  smearTune: {
+    size: 36, cap: 1.2, begin: 0.8, gain: 0.6, half: 0.5, nuclear: 0.2, black: 0.4, // size: pixels per red cell while working; cap and gain: see smearPieces()
+    purple: 0.45, faint: 0.3, least: 0.1, // how purple a nucleus and a platelet must be, as part of the darkness of a red cell; least: in density
+    nucleus: 0.16, body: 0.25, gap: 0.3, // least surface of a nucleus, how far the cell reaches beyond it, and how far the lobes may lie apart
+    plateletMin: 0.012, plateletMax: 0.2, ring: 0.75, // surfaces compared with a red cell; ring: see platelets
+    neck: 0.75, solid: 0.93, single: 1.35, // an outline without dents and not much larger than one cell is one cell
+    radii: [0.62, 0.7, 0.78, 0.87, 0.97, 1.08, 1.2, 1.33], rays: 36, window: 0.07, edge: 0.6, keep: 0.4, inside: 0.75, apart: 0.5, close: 0.33, doubt: 0.15, rest: 0.3, reach: 1.12, prior: 0.35, deep: 0.2, take: 0.2, own: 0.4, sure: 0.65, pale: 0.55, blue: 0.35, light: 0.25, deepest: 0.25, slim: 0.3, pink: 0.62, rose: 0.22,
+  },
+  // Optical density per colour, with the glass at 0: how much light of that colour the cell takes away (Lambert-Beer).
+  density(rgba, w, h, d) {
+    return ['red', 'green', 'blue'].map((c) => {
+      const a = Calc.blur(Calc.channel(rgba, c), w, h, Math.max(0.5, d * 0.02)), od = a.map((v) => -100 * Math.log((v + 2) / 257));
+      return Calc.level(od, w, h, Math.max(48, d * 5, Math.max(w, h) / 6), true).map((v) => v / 100);
+    });
+  },
+  pieceList(mask, w, h) { // the separate pieces of a mask, each as a list of pixels
+    const seen = new Uint8Array(mask.length), out = [];
+    for (let i = 0; i < mask.length; i++) {
+      if (!mask[i] || seen[i]) continue;
+      const list = [i];
+      seen[i] = 1;
+      for (let n = 0; n < list.length; n++) {
+        const p = list[n], x = p % w;
+        for (const q of [x ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w]) if (q >= 0 && q < mask.length && mask[q] && !seen[q]) { seen[q] = 1; list.push(q); }
+      }
+      out.push(list);
+    }
+    return out;
+  },
+  // Sharing out the pixels can leave a few loose ones; every cell keeps only its largest piece.
+  whole(label, w, h) {
+    const seen = new Uint8Array(label.length), best = new Map();
+    for (let i = 0; i < label.length; i++) {
+      const l = label[i];
+      if (!l || seen[i]) continue;
+      const list = [i];
+      seen[i] = 1;
+      for (let n = 0; n < list.length; n++) {
+        const p = list[n], x = p % w;
+        for (const q of [x ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w]) if (q >= 0 && q < label.length && label[q] === l && !seen[q]) { seen[q] = 1; list.push(q); }
+      }
+      const old = best.get(l), lose = !old || old.length < list.length ? old : list;
+      if (lose !== list) best.set(l, list);
+      for (const p of lose ?? []) label[p] = 0;
+    }
+  },
+  // Surface of the piece compared with a rubber band around it: 1 = no dents.
+  solidity(list, w) {
+    const rows = new Map();
+    for (const p of list) { const x = p % w, y = (p - x) / w, r = rows.get(y); if (!r) rows.set(y, [x, x + 1]); else { if (x < r[0]) r[0] = x; if (x + 1 > r[1]) r[1] = x + 1; } }
+    const pts = [];
+    for (const [y, [a, b]] of [...rows].sort((p, q) => p[0] - q[0])) pts.push([a, y], [a, y + 1], [b, y], [b, y + 1]);
+    pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+    const turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), hull = [];
+    for (const way of [pts, pts.slice().reverse()]) {
+      const from = hull.length;
+      for (const p of way) { while (hull.length >= from + 2 && turn(hull[hull.length - 2], hull[hull.length - 1], p) <= 0) hull.pop(); hull.push(p); }
+      hull.pop();
+    }
+    let area = 0;
+    hull.forEach((p, i) => { const q = hull[(i + 1) % hull.length]; area += p[0] * q[1] - p[1] * q[0]; });
+    return list.length / Math.max(1, Math.abs(area) / 2);
+  },
+  fat(mask, w, h, r) { return Uint8Array.from(Calc.distance(Uint8Array.from(mask, (v) => (v ? 0 : 1)), w, h), (v) => (v <= r ? 1 : 0)); },
+  thin(mask, w, h, r) { return Uint8Array.from(Calc.distance(mask, w, h), (v) => (v > r ? 1 : 0)); },
+
+  // How dark a red cell is at least. Dark nuclei may not pull the limit up, so everything is cut off just above the darkness of an ordinary red cell first.
+  smearLimit([R, G, B], level, gain) {
+    const T = Calc.smearTune, sample = G.filter((_, i) => i % 5 === 0 && R[i] - B[i] < T.nuclear);
+    let limit = 0, cap = Calc.quantile(sample, 0.995);
+    for (let turn = 0; turn < 3; turn++) {
+      limit = Calc.otsu(Calc.histogram(sample.map((v) => Calc.clamp(v, 0, cap)), cap)).at / 255 * cap;
+      cap = Math.min(cap, T.cap * Calc.quantile(sample.filter((v) => v > limit), 0.4));
+    }
+    return limit * gain * 2 ** (-level * 1.5);
+  },
+  // The width of a red cell, from the widest circle that fits in each piece.
+  smearSize(rgba, w, h, o) {
+    for (let side = 400; ; side *= 2) {
+      const pic = Calc.shrink(rgba, w, h, side / Math.max(w, h)), long = Math.max(pic.w, pic.h), ones = new Float32Array(pic.w * pic.h).fill(1);
+      let d = long / 10;
+      for (let turn = 0; turn < 5; turn++) {
+        const [R, G, B] = Calc.density(pic.rgba, pic.w, pic.h, d), limit = Calc.smearLimit([R, G, B], o.level, Calc.smearTune.begin);
+        const mask = Calc.tidy(Uint8Array.from(G, (v, i) => (v > limit && R[i] - B[i] < Calc.smearTune.nuclear ? 1 : 0)), pic.w, pic.h, d), { label, peak } = Calc.split(mask, ones, pic.w, pic.h, d, 0, 0, 'dark');
+        const area = new Float64Array(peak.length);
+        for (const l of label) if (l) area[l]++;
+        const list = [...area].map((v, i) => ({ a: Math.min(v, 4 * peak[i] ** 2), r: peak[i] })).filter((c) => c.a > 12).sort((p, q) => p.r - q.r), half = list.reduce((s, c) => s + c.a, 0) * Calc.smearTune.half;
+        let sum = 0;
+        const next = list.length ? Calc.clamp(2 * list.find((c) => (sum += c.a) >= half).r, 5, long / 2) : long / 20, done = Math.abs(next / d - 1) < 0.07;
+        d = next;
+        if (done) break;
+      }
+      if (d >= 13 || pic.k === 1 || side > 3000) return Math.max(5, 1.12 * d / pic.k);
+    }
+  },
+
+  smearPieces({ rgba, w, h }, d, o) {
+    const T = Calc.smearTune, [R, G, B] = Calc.density(rgba, w, h, d), full = Math.PI * d * d / 4;
+    // --- where is something? ---
+    const limitG = Calc.smearLimit([R, G, B], o.level, T.gain);
+    const soft = Calc.blur(G, w, h, d * 0.025), raw = Uint8Array.from(soft, (v) => (v > limitG ? 1 : 0)), mask = Calc.tidy(raw, w, h, d);
+    // --- purple: the part of the colour that a red cell of the same darkness would not have ---
+    const some = [];
+    for (let i = 0; i < mask.length; i += 5) if (raw[i]) some.push(i);
+    const strong = Calc.quantile(some.map((i) => G[i]), 0.5) || 1, slope = Calc.quantile(some.filter((i) => G[i] > strong * 0.5).map((i) => (R[i] - B[i]) / G[i]), 0.4);
+    const purple = Calc.blur(R.map((v, i) => v - B[i] - slope * Math.max(0, G[i])), w, h, d * 0.03);
+    const middle = Calc.quantile(some.map((i) => purple[i]), 0.4), spread = 1.4826 * Calc.quantile(some.filter((i) => purple[i] < middle).map((i) => middle - purple[i]), 0.5), limit = Math.max(T.least, 4 * spread, strong * T.faint);
+    const high = Math.max(limit * 1.3, strong * T.purple, T.deepest);
+    // Black dirt takes away blue light as well; stain does not.
+    const blue = (p) => { let r = 0, g = 0, b = 0; for (const i of p) { r += R[i]; g += G[i]; b += B[i]; } return r - b > T.blue * r || (r < T.pink * g && r > T.rose * g); };
+    // --- white cells: large purple nuclei; lobes that lie close together belong to one cell ---
+    const nuclei = new Uint8Array(w * h), big = Uint8Array.from(purple, (v) => (v > high ? 1 : 0));
+    for (const p of Calc.pieceList(Calc.fat(Calc.thin(big, w, h, d * 0.05), w, h, d * 0.05), w, h)) if (p.length > full * T.nucleus * 0.4) for (const i of p) nuclei[i] = 1;
+    const joined = Calc.thin(Calc.fat(nuclei, w, h, d * T.gap / 2), w, h, d * T.gap / 2), white = new Int32Array(w * h), whites = [];
+    for (const p of Calc.pieceList(joined, w, h)) { const own = p.filter((i) => nuclei[i]).length; if (own >= full * T.nucleus && blue(p)) { whites.push(p); for (const i of p) white[i] = whites.length; } }
+    if (whites.length) {
+      const far = Calc.distance(Uint8Array.from(white, (v) => (v ? 0 : 1)), w, h);
+      const around = Uint8Array.from(far, (v, i) => (v <= d * T.body && (white[i] || (G[i] > strong * 0.12 && purple[i] > limit * 0.35)) ? 1 : 0));
+      let edge = whites.flat();
+      while (edge.length) { // grows from the nucleus through the cytoplasm
+        const next = [];
+        for (const p of edge) { const x = p % w; for (const q of [x ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w]) if (q >= 0 && q < white.length && around[q] && !white[q]) { white[q] = white[p]; next.push(q); } }
+        edge = next;
+      }
+    }
+    // --- platelets: small purple spots that do not lie inside a red cell ---
+    const spots = [], spot = new Uint8Array(w * h);
+    const stained = Calc.pieceList(Uint8Array.from(purple, (v, i) => (v > limit && !white[i] ? 1 : 0)), w, h);
+    // A small spot that lies on its own needs less colour.
+    const alone = Calc.pieceList(raw, w, h).filter((p) => p.length <= full * T.plateletMax && !p.some((i) => white[i]) && p.reduce((a, i) => a + purple[i], 0) / p.length > limit * T.light);
+    for (const p of [...alone, ...stained]) {
+      if (p.some((i) => spot[i])) continue;
+      if (p.length < full * T.plateletMin || p.length > full * T.plateletMax) continue;
+      const box = p.reduce((b, i) => { const x = i % w, y = (i - x) / w; return [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)]; }, [w, h, 0, 0]);
+      if (Math.max(box[2] - box[0], box[3] - box[1]) > d * 0.75 || p.length < T.slim * Math.max(box[2] - box[0] + 1, box[3] - box[1] + 1) ** 2 || Calc.solidity(p, w) < 0.6 || !blue(p)) continue;
+      const cx = (box[0] + box[2]) / 2, cy = (box[1] + box[3]) / 2, r = Math.max(box[2] - box[0], box[3] - box[1]) / 2 + d * 0.12;
+      let red = 0, pale = 0, n = 0;
+      for (let a = 0; a < 24; a++) { const x = Math.round(cx + r * Math.cos(a * Math.PI / 12)), y = Math.round(cy + r * Math.sin(a * Math.PI / 12)); if (x < 0 || y < 0 || x >= w || y >= h) continue; n++; if (white[y * w + x]) pale++; else if (mask[y * w + x]) red++; }
+      if (!n || red / n > T.ring || pale / n > 0.3) continue;
+      spots.push(p); for (const i of p) spot[i] = 1;
+    }
+    // --- red cells: what is left ---
+    // Black dirt, such as the needle in an eyepiece, takes away as much red light as green; a red cell does not.
+    const share = Calc.quantile(some.filter((i) => G[i] > strong * 0.5).map((i) => R[i] / G[i]), 0.4);
+    const black = Calc.thin(Uint8Array.from(R, (v, i) => (v - share * G[i] > T.black * strong && !white[i] && v - B[i] < T.blue * v && v > T.pink * G[i] ? 1 : 0)), w, h, d * 0.06);
+    const near = Calc.fat(Uint8Array.from(spot, (v, i) => v | black[i]), w, h, d * 0.06), redMask = Uint8Array.from(mask, (v, i) => (v && !white[i] && !near[i] ? 1 : 0));
+    const label = new Int32Array(w * h), kinds = [];
+    const circles = Calc.redCells(Calc.tidy(redMask, w, h, d), G, w, h, d, o, label, kinds);
+    whites.forEach((_, n) => { kinds.push(1); for (let i = 0; i < white.length; i++) if (white[i] === n + 1) label[i] = kinds.length; });
+    spots.forEach((p) => { kinds.push(2); for (const i of p) label[i] = kinds.length; });
+    Calc.whole(label, w, h);
+    const cells = Calc.measure(label, kinds.length, w, h, rgba);
+    cells.forEach((c, i) => { c.group = kinds[i]; });
+    return { label, cells: cells.filter((c) => c.area), alone: circles.alone };
+  },
+
+  redCells(mask, G, w, h, d, o, label, kinds) {
+    const T = { ...Calc.smearTune, keep: Calc.smearTune.keep - 0.15 * o.split }, full = Math.PI * d * d / 4, all = [];
+    const s = Calc.blur(G, w, h, Math.max(0.6, d * 0.03)), gx = new Float32Array(w * h), gy = new Float32Array(w * h);
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; gx[i] = (s[i + 1] - s[i - 1]) / 2; gy[i] = (s[i + w] - s[i - w]) / 2; }
+    const rim = Calc.distance(mask, w, h), steep = [];
+    for (let i = 0; i < mask.length; i += 3) if (mask[i] && rim[i] < 2) steep.push(Math.hypot(gx[i], gy[i]));
+    const usual = (Calc.quantile(steep, 0.5) || 1) * T.edge;
+    const rays = Array.from({ length: T.rays }, (_, a) => [Math.cos(2 * Math.PI * a / T.rays), Math.sin(2 * Math.PI * a / T.rays)]);
+    const used = new Uint8Array(w * h);
+    // Part of the circle on which the photo gets lighter outwards, as at the edge of a cell. Rays that leave the photo are left out.
+    const look = (cx, cy, r, take) => {
+      let sum = 0, n = 0;
+      const wide = Math.max(1, r * T.window);
+      for (const [a, b] of rays) {
+        let best = 0, at = -1, out = false;
+        for (let t = -wide; t <= wide + 0.01; t += 1) {
+          const x = Math.round(cx + a * (r + t)), y = Math.round(cy + b * (r + t));
+          if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) { out = true; continue; }
+          const i = y * w + x, v = used[i] ? 0 : -(gx[i] * a + gy[i] * b);
+          if (v > best) { best = v; at = i; }
+        }
+        if (out && at < 0) continue;
+        n++; sum += Math.min(1, best / usual);
+        if (take) {
+          for (let t = -r * T.take; t <= r * T.take; t++) for (const v of [-0.33, 0, 0.33]) {
+            const [p, q] = [a - b * v * 2 * Math.PI / T.rays, b + a * v * 2 * Math.PI / T.rays], x = Math.round(cx + p * (r + t)), y = Math.round(cy + q * (r + t));
+            if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) continue;
+            const i = y * w + x, g = Math.hypot(gx[i], gy[i]);
+            if (g && -(gx[i] * a + gy[i] * b) / g > 0.7) used[i] = 1;
+          }
+        }
+      }
+      return n < T.rays * 0.45 ? 0 : sum / n;
+    };
+    const name = (list) => { kinds.push(0); for (const i of list) label[i] = kinds.length; };
+    const prior = (r) => 1 - T.prior * Math.abs(Math.log(2 * r / d));
+    const rest = new Uint8Array(w * h), owner = new Map();
+    const near = (kept, i, reach) => {
+      const x = i % w, y = (i - x) / w;
+      let best = null, least = reach;
+      for (const c of kept) { const v = Math.hypot(c.x - x, c.y - y) / c.r; if (v < least) { least = v; best = c; } }
+      return best;
+    };
+    const rimOf = (list) => list.some((i) => i < w || i >= w * (h - 1) || i % w === 0 || i % w === w - 1);
+    all.alone = [];
+    // Cells that only just touch are cut apart first: there the neck is much narrower than the cells.
+    const loose = Calc.split(mask, G, w, h, d, (T.neck - Calc.tune.dark.neck) / 0.14, 0, 'dark'), lists = Array.from({ length: loose.count }, () => []);
+    for (let i = 0; i < mask.length; i++) if (loose.label[i]) lists[loose.label[i] - 1].push(i);
+    for (const list of lists) {
+      if (list.length < full * 0.08) continue;
+      if (list.length < full * T.single && Calc.solidity(list, w) > T.solid) { name(list); const e = rimOf(list); if (!e && list.length > full * 0.25) all.alone.push(list.length); continue; }
+      const found = [], step = d > 24 ? 2 : 1;
+      for (const i of list) {
+        const x = i % w, y = (i - x) / w;
+        if (x % step || y % step || rim[i] < d * T.deep) continue;
+        let top = 0, best = 0;
+        for (const f of T.radii) { const v = look(x, y, f * d / 2, false) * prior(f * d / 2); if (v > top) { top = v; best = f * d / 2; } }
+        if (top > T.keep) found.push({ x, y, r: best, v: top });
+      }
+      found.sort((a, b) => b.v - a.v);
+      const kept = [];
+      while (found.length) {
+        const c = found.shift(), gap = Math.min(...kept.map((k) => Math.hypot(k.x - c.x, k.y - c.y))) / d;
+        if (gap < T.close || (gap < T.apart && c.v < T.keep + T.doubt)) continue; // two cells almost on top of each other: only if the edge is clear
+        if (kept.length) { // the edge that an earlier circle took does not count again
+          const v = look(c.x, c.y, c.r, false) * prior(c.r);
+          if (v < T.keep + (gap < T.apart ? T.doubt : 0)) continue;
+          if (v < c.v - 0.02) { c.v = v; let i = found.findIndex((q) => q.v <= v); if (i < 0) i = found.length; if (i) { found.splice(i, 0, c); continue; } }
+        }
+        let inside = 0, n = 0; // the disc has to lie on the cells
+        for (let y = -c.r; y <= c.r; y += 2) for (let x = -c.r; x <= c.r; x += 2) { if (x * x + y * y > c.r * c.r) continue; const X = Math.round(c.x + x), Y = Math.round(c.y + y); if (X < 0 || Y < 0 || X >= w || Y >= h) continue; n++; inside += mask[Y * w + X]; }
+        if (inside / n < (c.v > T.sure ? T.pale : T.inside)) continue; // a cell with a round edge all around may be pale in the middle
+        c.seen = n * 4;
+        kept.push(c); look(c.x, c.y, c.r, true);
+      }
+      // A circle that adds hardly any surface of its own is not a cell but a bulge of its neighbour.
+      for (let again = true; again && kept.length > 1;) {
+        again = false;
+        const own = new Map(kept.map((c) => [c, 0]));
+        for (const i of list) { const c = near(kept, i, 1); if (c) own.set(c, own.get(c) + 1); }
+        const [c, v] = [...own].map(([c, v]) => [c, v / c.seen]).sort((a, b) => a[1] - b[1])[0];
+        if (v < T.own) { kept.splice(kept.indexOf(c), 1); again = true; }
+      }
+      for (const c of kept) {
+        kinds.push(0); c.id = kinds.length;
+        for (let y = -Math.floor(c.r); y <= c.r; y++) for (let x = -Math.floor(c.r); x <= c.r; x++) { const X = c.x + x, Y = c.y + y; if (x * x + y * y < c.r * c.r * 0.6 && X >= 0 && Y >= 0 && X < w && Y < h && !mask[Y * w + X] && !label[Y * w + X]) label[Y * w + X] = c.id; }
+      }
+      all.push(...kept);
+      owner.set(list, kept);
+      // Every pixel goes to the circle it lies deepest in.
+      for (const i of list) { const c = near(kept, i, T.reach); if (c) label[i] = c.id; else rest[i] = 1; }
+    }
+    // What no circle covers is a cell too, if it is large enough.
+    const cores = Calc.fat(Calc.thin(rest, w, h, d * 0.12), w, h, d * 0.12).map((v, i) => (v && rest[i] ? 1 : 0));
+    for (const p of Calc.pieceList(cores, w, h)) if (p.length > full * T.rest) name(p);
+    for (const [list, kept] of owner) for (const i of list) if (!label[i]) { const c = near(kept, i, 1.35); if (c) label[i] = c.id; }
+    return all;
+  },
+  smear(rgba, w, h, o) {
+    const T = Calc.smearTune;
+    let diameter = o.diameter || Calc.smearSize(rgba, w, h, o);
+    const run = () => {
+      const pic = Calc.shrink(rgba, w, h, Math.min(T.size / diameter, Math.sqrt(4e6 / (w * h))));
+      return { pic, d: diameter * pic.k, ...Calc.smearPieces(pic, diameter * pic.k, o) };
+    };
+    let r = run();
+    if (!o.diameter) { // better than the first guess: the size of the red cells that lie on their own
+      const alone = r.alone.map((a) => 2 * Math.sqrt(a / Math.PI) / r.pic.k);
+      const next = alone.length >= 4 ? Calc.quantile(alone, 0.5) : diameter;
+      if (Math.abs(next / diameter - 1) > 0.08) { diameter = next; r = run(); }
+      diameter = Math.round(diameter);
+    }
+    const { pic, d, label } = r, { k } = pic, full = Math.PI * d * d / 4;
+    const kept = r.cells.filter((c) => c.group || c.area >= full * o.min * (c.sides ? 0.5 : 1));
+    Calc.trace(label, pic.w, pic.h, kept, k);
+    for (const c of kept) { c.x /= k; c.y /= k; c.area /= k * k; }
+    return { cells: kept, label, w: pic.w, h: pic.h, k, diameter, kind: 'smear', source: 'green' };
+  },
+});
+</script>
+<script>
+'use strict';
+// Drawn photos for the example buttons, with a known number of cells. Nothing here comes from a real sample.
+const Example = {
+  random(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; },
+  // Places n cells; touching happens, but never so far over each other that nobody could tell them apart.
+  place(n, w, h, size, near, R) {
+    const cells = [];
+    for (let tries = 0; cells.length < n && tries < 1e5; tries++) {
+      const from = cells.length && R() < 0.35 ? cells[Math.floor(R() * cells.length)] : null, turn = R() * 6.283, r = size * (0.85 + 0.3 * R());
+      const x = from ? from.x + Math.cos(turn) * (from.r + r) * near : r * 1.3 + R() * (w - 2.6 * r), y = from ? from.y + Math.sin(turn) * (from.r + r) * near : r * 1.3 + R() * (h - 2.6 * r);
+      if (x < r * 1.2 || y < r * 1.2 || x > w - r * 1.2 || y > h - r * 1.2 || cells.some((c) => Math.hypot(c.x - x, c.y - y) < (c.r + r) * near * 0.99)) continue;
+      cells.push({ x, y, r, long: 1 + 0.25 * R(), turn: R() * 3.14, tone: R() });
+    }
+    return cells;
+  },
+  draw(w, h, cells, back, paint, noise, R) {
+    const rgba = new Uint8ClampedArray(w * h * 4), pic = new Float32Array(w * h * 3);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) back(x / w, y / h).forEach((v, k) => { pic[(y * w + x) * 3 + k] = v; });
+    for (const c of cells) {
+      const far = Math.ceil(c.r * 1.8), cos = Math.cos(c.turn), sin = Math.sin(c.turn);
+      for (let y = Math.max(0, Math.floor(c.y - far)); y < Math.min(h, c.y + far); y++) for (let x = Math.max(0, Math.floor(c.x - far)); x < Math.min(w, c.x + far); x++) {
+        const u = ((x - c.x) * cos + (y - c.y) * sin) / c.long, v = (y - c.y) * cos - (x - c.x) * sin;
+        paint(c, Math.hypot(u, v) / c.r * 1.06, pic, (y * w + x) * 3, x, y);
+      }
+    }
+    for (let i = 0; i < w * h; i++) {
+      const n = (R() + R() + R() - 1.5) * noise;
+      for (let k = 0; k < 3; k++) rgba[i * 4 + k] = pic[i * 3 + k] + n;
+      rgba[i * 4 + 3] = 255;
+    }
+    return rgba;
+  },
+  nuclei() { // nuclei with a blue fluorescent stain, on a background that is brighter in one corner
+    const w = 1200, h = 900, R = Example.random(7), cells = Example.place(150, w, h, 20, 0.97, R);
+    const rgba = Example.draw(w, h, cells, (x, y) => [6, 8 + 6 * x, 20 + 26 * x * y], (c, d, pic, p, x, y) => {
+      const edge = 1 / (1 + Math.exp((d - 1) * 14)), grain = 1 + 0.12 * Math.sin(x * 0.5 + c.tone * 9) * Math.sin(y * 0.6), v = edge * (0.45 + 0.55 * c.tone) * grain;
+      pic[p] += 45 * v; pic[p + 1] += 80 * v; pic[p + 2] += 205 * v;
+    }, 14, R);
+    return { name: 'kernen.png', w, h, rgba, um: 0.5, cells: 150 };
+  },
+  smear() { // a blood smear: red cells that lie over each other, three white cells and platelets; where two cells overlap, both take away light
+    const w = 1200, h = 900, R = Example.random(41), reds = [], whites = [[250, 240], [840, 330], [520, 690]], spots = [];
+    const free = (x, y, r) => whites.every(([a, b]) => Math.hypot(a - x, b - y) > 62 + r) && reds.every((c) => Math.hypot(c.x - x, c.y - y) > c.r + r + 6);
+    while (reds.length < 100) {
+      const x = 45 + R() * (w - 90), y = 45 + R() * (h - 90), r = 33 + 5 * R();
+      if (!free(x, y, r)) continue;
+      const turn = R() * 6.283, x2 = x + Math.cos(turn) * r * 1.25, y2 = y + Math.sin(turn) * r * 1.25;
+      const pair = reds.length % 5 === 0 && x2 > 45 && y2 > 45 && x2 < w - 45 && y2 < h - 45 && free(x2, y2, r);
+      reds.push({ x, y, r });
+      if (pair && reds.length < 100) reds.push({ x: x2, y: y2, r });
+    }
+    while (spots.length < 14) { const x = 30 + R() * (w - 60), y = 30 + R() * (h - 60); if (free(x, y, 14) && spots.every((s) => Math.hypot(s.x - x, s.y - y) > 40)) spots.push({ x, y, r: 7 + 2 * R() }); }
+    const rgba = new Uint8ClampedArray(w * h * 4), od = new Float32Array(w * h * 3), soft = (d, steep) => 1 / (1 + Math.exp((d - 1) * steep));
+    const add = (cx, cy, far, amount) => {
+      for (let y = Math.max(0, Math.floor(cy - far)); y < Math.min(h, cy + far); y++) for (let x = Math.max(0, Math.floor(cx - far)); x < Math.min(w, cx + far); x++) amount(x - cx, y - cy).forEach((v, k) => { od[(y * w + x) * 3 + k] += v; });
+    };
+    for (const c of reds) add(c.x, c.y, c.r * 1.3, (x, y) => { const d = Math.hypot(x, y) / c.r, v = soft(d, 22) * (1 - 0.55 * Math.exp(-((d / 0.42) ** 2))); return [0.05 * v, 0.42 * v, 0.24 * v]; });
+    for (const [cx, cy] of whites) add(cx, cy, 80, (x, y) => {
+      const body = 0.16 * soft(Math.hypot(x, y) / 56, 25), lobes = Math.max(...[[-22, -14], [18, -20], [4, 20]].map(([a, b]) => soft(Math.hypot(x - a, y - b) / 23, 10)));
+      return [body * 0.8 + 0.8 * lobes, body * 1.2 + 1.05 * lobes, body * 0.4 + 0.25 * lobes];
+    });
+    for (const s of spots) add(s.x, s.y, 20, (x, y) => { const v = soft(Math.hypot(x, y) / s.r, 7); return [0.36 * v, 0.5 * v, 0.1 * v]; });
+    for (let i = 0; i < w * h; i++) {
+      const n = (R() + R() + R() - 1.5) * 7;
+      [232, 230, 222].forEach((v, k) => { rgba[i * 4 + k] = v * Math.exp(-od[i * 3 + k]) + n; });
+      rgba[i * 4 + 3] = 255;
+    }
+    return { name: 'uitstrijkje.png', w, h, rgba, um: 0.105, reds, whites, spots };
+  },
+  blue() { // a stain that only enters dead cells: living ones stay pale with a dark rim, dead ones turn blue
+    const w = 1200, h = 900, R = Example.random(23), cells = Example.place(96, w, h, 24, 1.02, R);
+    cells.forEach((c, i) => { c.dead = i % 6 === 0; c.long = 1 + (c.long - 1) * 0.3; });
+    const rgba = Example.draw(w, h, cells, (x, y) => [214 - 14 * y, 212 - 14 * y, 206 - 12 * x], (c, d, pic, p) => {
+      const edge = 1 / (1 + Math.exp((d - 1) * 18)), rim = Math.exp(-(((d - 0.92) / 0.1) ** 2));
+      const [r, g, b] = c.dead ? [128, 104, 52] : [30, 28, 34];
+      pic[p] -= edge * r * (0.8 + 0.3 * c.tone) + rim * 45; pic[p + 1] -= edge * g * (0.8 + 0.3 * c.tone) + rim * 45; pic[p + 2] -= edge * b * (0.8 + 0.3 * c.tone) + rim * 40;
+    }, 12, R);
+    return { name: 'blauwkleuring.png', w, h, rgba, um: 0.65, cells: 96, dead: 16, list: cells };
+  },
+};
+globalThis.Example = Example;
+</script>
+<script>
+'use strict';
+// Both languages need the same keys; test.js checks that.
+globalThis.TEXT = {
+  nl: {
+    app: 'Cellenteller', choose: 'Open foto’s', startTitle: 'Tel cellen op microscoopfoto’s',
+    startText: 'Sleep één of meer foto’s in dit venster. Het programma omlijnt elke cel, splitst cellen die elkaar raken en telt ze. Klik op de foto om fouten te verbeteren of om cellen in groepen te delen, zoals levend en dood.',
+    example: 'Open het voorbeeld', exampleSmear: 'Voorbeeld: bloeduitstrijkje', red: 'Rode cellen', white: 'Witte cellen', platelet: 'Bloedplaatjes', perWhite: 'Witte per 1000 rode', perPlatelet: 'Bloedplaatjes per 1000 rode', sizeRed: 'Gemiddelde diameter, rood',
+    smearNote: 'Kijk de witte cellen en bloedplaatjes na: vuil en kleurkorrels kunnen meetellen. Niet voor diagnostiek.', privacy: 'Je foto’s blijven op je eigen computer.',
+    toolCount: 'Verbeteren', toolArea: 'Telgebied tekenen', areaOff: 'Hele foto tellen', undo: 'Ongedaan maken', fit: 'Passend', zoomIn: 'Inzoomen', zoomOut: 'Uitzoomen', lines: 'Omlijning',
+    tipCount: 'Klik naast een cel om er een toe te voegen aan groep {g}. Klik op een cel om die in groep {g} te zetten, en nog eens om hem weg te halen. Sleep om te schuiven, scrol om te zoomen. Met het toetsenbord: pijltjes, Enter en 1 tot 4.',
+    tipArea: 'Sleep een rechthoek over het deel dat moet meetellen.', photoLabel: 'Foto {name} met {n} getelde cellen',
+    total: 'getelde cellen', totalEdits: '{found} gevonden, {added} toegevoegd, {dropped} weggehaald', busy: 'Bezig met tellen.', opened: '{n} geopend.', openedSome: '{n} geopend. Niet gelukt: {names}',
+    group: 'Groep {n}', groupName: 'Naam van groep {n}', groupPick: 'Kies groep {n}', live: 'Levend', dead: 'Dood', nuclei: 'Kernen',
+    sort: 'Verdeel de rest op kleur', sortNeed: 'Zet eerst in minstens twee groepen een paar cellen als voorbeeld.', sortReady: 'Elke andere cel krijgt de groep met de meest gelijkende kleur.',
+    density: 'Cellen per mm²', densityNeed: 'vul de schaal in', size: 'Gemiddelde diameter', area: 'Geteld oppervlak', surface: 'Bedekt door cellen',
+    settings: 'Instellingen', cells: 'De cellen zijn', cells_auto: 'Automatisch ({x})', cells_light: 'lichter dan de achtergrond', cells_dark: 'donkerder dan de achtergrond', cells_outline: 'ongekleurd, met een lichte rand', cells_smear: 'bloed, in een gekleurd uitstrijkje',
+    layer: 'Laag in het bestand', source: 'Kijk naar', source_auto: 'Automatisch ({x})', source_grey: 'helderheid', source_red: 'rood', source_green: 'groen', source_blue: 'blauw',
+    diameter: 'Diameter van een cel', diameterAuto: 'Diameter schatten', auto: '{x}, geschat', level: 'Gevoeligheid', split: 'Cellen splitsen', min: 'Kleinste cel', minOut: '{x}% van een gewone cel',
+    edge: 'Cellen op de rand', edge_all: 'tellen als het midden erin ligt', edge_whole: 'niet tellen', edge_two: 'links en boven wel, rechts en onder niet',
+    scale: 'Micrometer per pixel', scaleFile: 'Uit het bestand gelezen.', scaleCheck: 'Uit de resolutie van het bestand afgeleid; controleer dit.', scaleNone: 'Nodig voor cellen per mm² en maten in µm.', scaleBad: 'Dit is geen getal groter dan 0.',
+    toAll: 'Gebruik dit voor alle foto’s', toAllDone: 'Alle foto’s zijn opnieuw geteld met deze instellingen.', save: 'Opslaan', saveTable: 'Overzicht (CSV)', saveCells: 'Alle cellen (CSV)', savePhoto: 'Foto met telling (PNG)',
+    overview: 'Alle foto’s', photo: 'Foto', count: 'Cellen', remove: 'Verwijder {name}', sum: 'Totaal', mean: 'Gemiddelde', sd: 'Standaarddeviatie', cell: 'Cel', groupHead: 'Groep', diameterUm: 'Diameter (µm)', diameterPx: 'Diameter (px)', areaUm: 'Oppervlak (µm²)', areaPx: 'Oppervlak (px²)', areaMm: 'Geteld oppervlak (mm²)', by: 'Herkomst', byFound: 'gevonden', byHand: 'met de hand',
+    outTable: 'cellen-overzicht.csv', outCells: 'cellen.csv', outPhoto: '{name}-geteld.png',
+    howTitle: 'Zo werkt het',
+    how: ['Klopt de telling niet, zet dan eerst de diameter goed. Daarna helpen Gevoeligheid (zwakke cellen) en Cellen splitsen (cellen die elkaar raken).', 'Je verbeteringen blijven staan als je een instelling verandert.', 'Levend en dood: zet van beide een paar cellen in de juiste groep en klik op Verdeel de rest op kleur.', 'Bloeduitstrijkje: kies bij De cellen zijn “bloed, in een gekleurd uitstrijkje”. Dan telt het programma rode bloedcellen in groep 1, witte in groep 2 en bloedplaatjes in groep 3. Het zoekt ronde randen, zodat het cellen die over elkaar liggen apart telt.', 'Gebruik voor cellen per mm² de randregel “links en boven wel, rechts en onder niet”. Anders telt een klein gebied te veel of te weinig randcellen.'],
+    limits: ['Kijk elke telling na. Op foto’s die niet voor het instellen zijn gebruikt, zat de helft van de tellingen er bij fluorescerende kernen hoogstens 7% naast, bij ronde ongekleurde cellen 4 tot 9% en bij uitgespreide cellen 26%. De README noemt de foto’s en alle cijfers.', 'Bloeduitstrijkjes: op foto’s die niet voor het instellen zijn gebruikt vond het 88 tot 93% van de aangewezen rode bloedcellen, 98% van de witte en 75% van de bloedplaatjes. Bijna helemaal bedekte cellen mist het. Parasieten herkent het niet, en het verdeelt witte bloedcellen niet in soorten.', 'Bij een bijna lege foto kan vuil als cel meetellen.', 'Een staafvormige cel die meer dan twee keer zo lang als breed is, kan in stukken worden gesplitst. Zet dan Cellen splitsen lager.', 'Een cel die je zelf toevoegt telt mee in het aantal, maar heeft geen maat.', 'Foto’s breder of hoger dan 4096 pixels worden verkleind. Bestanden van het type .czi, .lif en .nd2 kun je eerst als TIFF opslaan.', 'Tel je in een telkamer, dan rekent Labkit het aantal om naar cellen per ml.'],
+    err_bigtiff: 'BigTIFF wordt niet ondersteund', err_broken: 'bestand is beschadigd', err_compression: 'compressie wordt niet ondersteund', err_kind: 'kleursoort wordt niet ondersteund', err_bits: 'bitdiepte wordt niet ondersteund', err_large: 'te groot', err_image: 'geen leesbare foto',
+  },
+  en: {
+    app: 'Cell counter', choose: 'Open photos', startTitle: 'Count cells in microscope photos',
+    startText: 'Drag one or more photos into this window. The program outlines every cell, splits cells that touch and counts them. Click the photo to correct mistakes or to divide cells into groups, such as live and dead.',
+    example: 'Open the example', exampleSmear: 'Example: blood smear', red: 'Red cells', white: 'White cells', platelet: 'Platelets', perWhite: 'White per 1000 red', perPlatelet: 'Platelets per 1000 red', sizeRed: 'Mean diameter, red',
+    smearNote: 'Check the white cells and platelets: dirt and grains of stain can count too. Not for diagnosis.', privacy: 'Your photos stay on your own computer.',
+    toolCount: 'Correct', toolArea: 'Draw counting area', areaOff: 'Count whole photo', undo: 'Undo', fit: 'Fit', zoomIn: 'Zoom in', zoomOut: 'Zoom out', lines: 'Outlines',
+    tipCount: 'Click next to a cell to add one to group {g}. Click a cell to put it in group {g}, and again to remove it. Drag to move, scroll to zoom. With the keyboard: arrows, Enter and 1 to 4.',
+    tipArea: 'Drag a rectangle over the part that should count.', photoLabel: 'Photo {name} with {n} counted cells',
+    total: 'counted cells', totalEdits: '{found} found, {added} added, {dropped} removed', busy: 'Counting.', opened: '{n} opened.', openedSome: '{n} opened. Failed: {names}',
+    group: 'Group {n}', groupName: 'Name of group {n}', groupPick: 'Choose group {n}', live: 'Live', dead: 'Dead', nuclei: 'Nuclei',
+    sort: 'Sort the rest by colour', sortNeed: 'First put a few cells as examples in at least two groups.', sortReady: 'Every other cell gets the group with the most similar colour.',
+    density: 'Cells per mm²', densityNeed: 'enter the scale', size: 'Mean diameter', area: 'Counted area', surface: 'Covered by cells',
+    settings: 'Settings', cells: 'The cells are', cells_auto: 'Automatic ({x})', cells_light: 'lighter than the background', cells_dark: 'darker than the background', cells_outline: 'unstained, with a bright rim', cells_smear: 'blood, in a stained smear',
+    layer: 'Layer in the file', source: 'Look at', source_auto: 'Automatic ({x})', source_grey: 'brightness', source_red: 'red', source_green: 'green', source_blue: 'blue',
+    diameter: 'Diameter of a cell', diameterAuto: 'Estimate diameter', auto: '{x}, estimated', level: 'Sensitivity', split: 'Splitting cells', min: 'Smallest cell', minOut: '{x}% of an ordinary cell',
+    edge: 'Cells on the edge', edge_all: 'count if the middle is inside', edge_whole: 'do not count', edge_two: 'count left and top, not right and bottom',
+    scale: 'Micrometres per pixel', scaleFile: 'Read from the file.', scaleCheck: 'Derived from the resolution in the file; check this.', scaleNone: 'Needed for cells per mm² and sizes in µm.', scaleBad: 'This is not a number above 0.',
+    toAll: 'Use this for all photos', toAllDone: 'All photos were counted again with these settings.', save: 'Save', saveTable: 'Overview (CSV)', saveCells: 'All cells (CSV)', savePhoto: 'Photo with count (PNG)',
+    overview: 'All photos', photo: 'Photo', count: 'Cells', remove: 'Remove {name}', sum: 'Total', mean: 'Mean', sd: 'Standard deviation', cell: 'Cell', groupHead: 'Group', diameterUm: 'Diameter (µm)', diameterPx: 'Diameter (px)', areaUm: 'Area (µm²)', areaPx: 'Area (px²)', areaMm: 'Counted area (mm²)', by: 'Origin', byFound: 'found', byHand: 'by hand',
+    outTable: 'cells-overview.csv', outCells: 'cells.csv', outPhoto: '{name}-counted.png',
+    howTitle: 'How it works',
+    how: ['If the count is off, set the diameter first. After that, Sensitivity (faint cells) and Splitting cells (cells that touch) help.', 'Your corrections stay when you change a setting.', 'Live and dead: put a few cells of each in the right group and click Sort the rest by colour.', 'Blood smear: under The cells are, choose “blood, in a stained smear”. The program then counts red cells in group 1, white cells in group 2 and platelets in group 3. It looks for round edges, so that cells lying over each other are counted separately.', 'For cells per mm², use the edge rule “count left and top, not right and bottom”. Otherwise a small area counts too many or too few cells on the edge.'],
+    limits: ['Check every count. On photos that were not used for tuning, half of the counts were at most 7% off for fluorescent nuclei, 4 to 9% for round unstained cells and 26% for spread-out cells. The README names the photos and all figures.', 'Blood smears: on photos that were not used for tuning it found 88 to 93% of the marked red cells, 98% of the white cells and 75% of the platelets. It misses cells that are almost completely covered. It does not recognise parasites and does not sort white cells into types.', 'In an almost empty photo, dirt can count as a cell.', 'A rod-shaped cell more than twice as long as it is wide can be split into pieces. Lower Splitting cells in that case.', 'A cell that you add yourself counts, but has no size.', 'Photos wider or higher than 4096 pixels are made smaller. Save .czi, .lif and .nd2 files as TIFF first.', 'If you count in a counting chamber, Labkit converts the number to cells per ml.'],
+    err_bigtiff: 'BigTIFF is not supported', err_broken: 'file is damaged', err_compression: 'compression is not supported', err_kind: 'colour type is not supported', err_bits: 'bit depth is not supported', err_large: 'too large', err_image: 'not a readable photo',
+  },
+};
+</script>
+<script>
+'use strict';
+// The screen. kit.js supplies $, el, t, num, download, onFiles, seal and start.
+const COLORS = ['#ffd60a', '#22d3ff', '#ff6fb5', '#8dff5a'], MOST = 4096;
+const photos = [], names = ['', '', '', ''], typed = [false, false, false, false];
+let now = -1, group = 0, tool = 'count', message = null, view = null, drag = null, cursor = null, busy = false;
+const photo = () => photos[now];
+const say = (...m) => { message = m; $('status').textContent = m[0] ? t(...m) : ''; };
+const pause = () => new Promise((r) => setTimeout(r, 30)); // lets the browser show the last change
+const isSmear = (p) => p.options.cells === 'smear';
+const nameOf = (g) => names[g] || t('group', { n: g + 1 });
+const plain = (n, d = 3) => (n === null || !Number.isFinite(n) ? null : Number(n.toPrecision(d + 1)));
+
+// ---------- reading photos ----------
+function canvasOf(rgba, w, h) {
+  const c = el('canvas', { width: w, height: h });
+  c.getContext('2d').putImageData(new ImageData(rgba, w, h), 0, 0);
+  return c;
+}
+function fitted(source, w, h) { // k: pixels here per pixel in the file
+  const k = Math.min(1, MOST / Math.max(w, h)), c = el('canvas', { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) }), g = c.getContext('2d', { willReadFrequently: true });
+  g.imageSmoothingQuality = 'high';
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(source, 0, 0, c.width, c.height);
+  return { pic: c, k };
+}
+// More than 8 bits: the darkest 0.1% becomes black and the brightest 0.1% white.
+async function tiffLayer(tiff, index) {
+  const { w, h, channels, data, bits, float } = await Tiff.read(tiff, index), rgba = new Uint8ClampedArray(w * h * 4);
+  let low = 0, high = 255;
+  if (bits > 8 || float) {
+    const some = data.filter((v, i) => i % Math.ceil(data.length / 2e5) === 0 && Number.isFinite(v));
+    low = Calc.quantile(some, 0.001); high = Calc.quantile(some, 0.999);
+    if (high <= low) high = low + 1;
+  }
+  for (let i = 0; i < w * h; i++) {
+    for (let c = 0; c < 3; c++) rgba[i * 4 + c] = ((data[i * channels + (channels === 3 ? c : 0)] - low) / (high - low)) * 255;
+    rgba[i * 4 + 3] = 255;
+  }
+  return fitted(canvasOf(rgba, w, h), w, h);
+}
+async function read(file) {
+  const buffer = await file.arrayBuffer(), bytes = new Uint8Array(buffer, 0, Math.min(16, buffer.byteLength));
+  if (Tiff.isTiff(bytes) || Tiff.isBigTiff(bytes)) {
+    const tiff = Tiff.open(buffer);
+    return { ...await tiffLayer(tiff, 0), tiff, layer: 0, um: tiff.scale?.um ?? null, from: tiff.scale?.from ?? null };
+  }
+  let bitmap;
+  try { bitmap = await createImageBitmap(new Blob([buffer], { type: file.type })); } catch { throw new TiffError('image'); }
+  return { ...fitted(bitmap, bitmap.width, bitmap.height), um: null, from: null };
+}
+const blank = (name, more) => ({ name, options: { ...Calc.defaults }, edits: [], frame: null, result: null, cells: [], ...more });
+
+// ---------- counting ----------
+function count(p) { // finds the cells again, for the settings of this photo
+  const { width: w, height: h } = p.pic;
+  p.result = Calc.find(p.pic.getContext('2d').getImageData(0, 0, w, h).data, w, h, p.options);
+  settle(p);
+}
+const frameOf = (p) => p.frame ?? [0, 0, p.pic.width, p.pic.height];
+function settle(p) { // corrections, counting area and edge rule; quick, so also after every click
+  p.all = Calc.correct(p.result.cells, p.edits, p.result.diameter / 2);
+  const slack = p.frame ? 0 : 1.01 / p.result.k; // outlines are smoothed, so at the edge of the photo they end just inside it
+  p.cells = p.all.filter((c) => Calc.counts(c, frameOf(p), p.options.edge, slack));
+}
+function sums(p) {
+  const [l, t0, r, b] = frameOf(p), px = (r - l) * (b - t0), um = p.um ? p.um / p.k : null; // um: per pixel of the copy
+  const per = [0, 1, 2, 3].map((g) => p.cells.filter((c) => c.group === g).length), sized = p.cells.filter((c) => c.area !== null && (!isSmear(p) || !c.group)); // in a smear the size is that of the red cells
+  const wide = sized.length ? sized.reduce((a, c) => a + 2 * Math.sqrt(c.area / Math.PI), 0) / sized.length : null;
+  return { n: p.cells.length, per, mm2: um ? px * um * um / 1e6 : null, density: um ? p.cells.length / (px * um * um / 1e6) : null,
+    wide: wide === null ? null : um ? wide * um : wide / p.k, unit: um ? 'µm' : 'px', cover: p.cells.reduce((a, c) => a + c.area, 0) / px };
+}
+async function recount(list) {
+  if (busy) return false;
+  busy = true;
+  try {
+    for (const p of list) { say('busy'); await pause(); count(p); }
+  } finally { busy = false; }
+  say();
+  render();
+  return true;
+}
+async function open(files) {
+  if (busy) return;
+  busy = true;
+  const failed = [], before = photos.length;
+  for (const file of files) {
+    say('busy');
+    await pause();
+    try { const p = blank(file.name, await read(file)); count(p); photos.push(p); } catch (e) { failed.push(`${file.name} (${t('err_' + (e.code && 'err_' + e.code in TEXT.nl ? e.code : 'image'))})`); }
+  }
+  busy = false;
+  const n = photos.length - before;
+  if (n) show(before);
+  say(failed.length ? 'openedSome' : 'opened', { n: num(n), names: failed.join(', ') });
+}
+function show(i) { now = i; view = null; cursor = null; render(); }
+
+// ---------- the photo ----------
+const canvas = $('photo'), pen = canvas.getContext('2d');
+function fit() {
+  const { width: w, height: h } = photo().pic, s = Math.min(canvas.clientWidth / w, canvas.clientHeight / h) * 0.98;
+  view = { s, x: (canvas.clientWidth - w * s) / 2, y: (canvas.clientHeight - h * s) / 2 };
+}
+const toPhoto = (e) => { const b = canvas.getBoundingClientRect(); return [(e.clientX - b.left - view.x) / view.s, (e.clientY - b.top - view.y) / view.s]; };
+function zoom(f, cx = canvas.clientWidth / 2, cy = canvas.clientHeight / 2) {
+  const s = Calc.clamp(view.s * f, 0.02, 40);
+  view = { s, x: cx - (cx - view.x) * s / view.s, y: cy - (cy - view.y) * s / view.s };
+  draw();
+}
+// Outlines and marks; s is the scale from photo to drawing, line the width there.
+function marks(g, p, s, line) {
+  const counted = new Set(p.cells);
+  g.lineJoin = 'round';
+  for (const c of p.all) {
+    const on = counted.has(c), color = COLORS[c.group];
+    g.beginPath();
+    if (c.outline) { c.outline.forEach(([x, y], i) => (i ? g.lineTo(x * s, y * s) : g.moveTo(x * s, y * s))); g.closePath(); }
+    else { const r = p.result.diameter / 2 * s; g.arc(c.x * s, c.y * s, r, 0, 7); g.moveTo(c.x * s - r / 2, c.y * s); g.lineTo(c.x * s + r / 2, c.y * s); g.moveTo(c.x * s, c.y * s - r / 2); g.lineTo(c.x * s, c.y * s + r / 2); }
+    if (!on) { g.setLineDash([line * 2, line * 2]); g.strokeStyle = '#9aa3a8'; g.lineWidth = line; g.stroke(); g.setLineDash([]); continue; }
+    g.strokeStyle = '#000b'; g.lineWidth = line * 2.2; g.stroke();
+    g.strokeStyle = color; g.lineWidth = line; g.stroke();
+    if (c.group) { // the number too, so that the colour is not the only difference
+      const size = Calc.clamp(p.result.diameter * s * 0.55, line * 6, line * 16);
+      g.font = `700 ${size}px Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.strokeStyle = '#000'; g.lineWidth = line * 2; g.strokeText(c.group + 1, c.x * s, c.y * s); g.fillStyle = color; g.fillText(c.group + 1, c.x * s, c.y * s);
+    }
+  }
+  if (p.frame) {
+    const [l, t0, r, b] = p.frame.map((v) => v * s);
+    g.strokeStyle = '#000'; g.lineWidth = line * 3; g.strokeRect(l, t0, r - l, b - t0); g.strokeStyle = '#fff'; g.lineWidth = line * 1.4; g.strokeRect(l, t0, r - l, b - t0);
+  }
+}
+function draw() {
+  const p = photo();
+  if (!p || !canvas.clientWidth) return;
+  const d = devicePixelRatio || 1, W = Math.round(canvas.clientWidth * d), H = Math.round(canvas.clientHeight * d);
+  if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+  if (!view) fit();
+  pen.setTransform(1, 0, 0, 1, 0, 0);
+  pen.clearRect(0, 0, W, H);
+  pen.setTransform(d, 0, 0, d, view.x * d, view.y * d);
+  pen.imageSmoothingEnabled = view.s < 3;
+  pen.drawImage(p.pic, 0, 0, p.pic.width * view.s, p.pic.height * view.s);
+  if ($('lines').checked) marks(pen, p, view.s, 1.5);
+  if (drag?.frame) { const [l, t0, r, b] = drag.frame.map((v) => v * view.s); pen.strokeStyle = '#fff'; pen.lineWidth = 2; pen.strokeRect(l, t0, r - l, b - t0); }
+  if (cursor && document.activeElement === canvas) {
+    const [x, y] = cursor.map((v) => v * view.s);
+    for (const [c, w] of [['#000', 5], ['#fff', 2]]) { pen.strokeStyle = c; pen.lineWidth = w; pen.beginPath(); pen.moveTo(x - 14, y); pen.lineTo(x + 14, y); pen.moveTo(x, y - 14); pen.lineTo(x, y + 14); pen.stroke(); }
+  }
+}
+function click(x, y) {
+  const p = photo(), reach = p.result.diameter / 2;
+  if (busy || x < 0 || y < 0 || x > p.pic.width || y > p.pic.height) return;
+  const c = p.all.findLast((o) => !o.outline && Calc.inside(o, x, y, reach)) ?? p.all.find((o) => o.outline && Calc.inside(o, x, y, reach));
+  p.edits.push(!c ? { kind: 'add', x, y, group } : { kind: c.group === group ? 'drop' : 'group', x, y, group });
+  settle(p);
+  render();
+}
+canvas.onpointerdown = (e) => {
+  if (!photo() || busy || e.button > 1) return;
+  canvas.setPointerCapture(e.pointerId);
+  if (drag) { drag = { ...drag, second: [e.clientX, e.clientY, e.pointerId], moved: true, frame: null }; return; }
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, from: toPhoto(e), view: { ...view }, moved: false, frame: null };
+};
+canvas.onpointermove = (e) => {
+  if (!drag) return;
+  if (drag.second) { // two fingers: zoom around the point between them
+    const old = Math.hypot(drag.x - drag.second[0], drag.y - drag.second[1]);
+    if (e.pointerId === drag.id) { drag.x = e.clientX; drag.y = e.clientY; } else { drag.second[0] = e.clientX; drag.second[1] = e.clientY; }
+    const b = canvas.getBoundingClientRect(), wide = Math.hypot(drag.x - drag.second[0], drag.y - drag.second[1]);
+    if (old > 0 && wide > 0) zoom(wide / old, (drag.x + drag.second[0]) / 2 - b.left, (drag.y + drag.second[1]) / 2 - b.top);
+    return;
+  }
+  if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
+  drag.moved = true;
+  if (tool === 'area') {
+    const [x, y] = toPhoto(e), { width: w, height: h } = photo().pic, X = [drag.from[0], x].map((v) => Calc.clamp(v, 0, w)), Y = [drag.from[1], y].map((v) => Calc.clamp(v, 0, h));
+    drag.frame = [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)];
+  } else view = { s: view.s, x: drag.view.x + e.clientX - drag.x, y: drag.view.y + e.clientY - drag.y };
+  draw();
+};
+canvas.onpointerup = (e) => {
+  const d = drag;
+  drag = null;
+  if (!d) return;
+  if (d.frame && d.frame[2] - d.frame[0] > 4 && d.frame[3] - d.frame[1] > 4) { photo().frame = d.frame; tool = 'count'; settle(photo()); render(); }
+  else if (!d.moved && tool === 'count') { cursor = null; click(...toPhoto(e)); } else draw();
+};
+canvas.onpointercancel = () => { drag = null; draw(); };
+canvas.addEventListener('wheel', (e) => { if (!photo()) return; e.preventDefault(); const b = canvas.getBoundingClientRect(); zoom(Math.exp(-Calc.clamp(e.deltaY, -200, 200) * 0.002), e.clientX - b.left, e.clientY - b.top); }, { passive: false });
+canvas.onkeydown = (e) => {
+  const p = photo(), step = (e.shiftKey ? 40 : 8) / view.s, move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (move) {
+    cursor ??= [p.pic.width / 2, p.pic.height / 2];
+    cursor = [Calc.clamp(cursor[0] + move[0] * step, 0, p.pic.width), Calc.clamp(cursor[1] + move[1] * step, 0, p.pic.height)];
+    draw();
+  } else if ((e.key === 'Enter' || e.key === ' ') && cursor) click(...cursor);
+  else return;
+  e.preventDefault();
+};
+canvas.onblur = () => draw();
+addEventListener('keydown', (e) => {
+  if (!photo() || /^(INPUT|SELECT)$/.test(document.activeElement.tagName) || $('about').open) return;
+  if (/^[1-4]$/.test(e.key) && !e.ctrlKey && !e.metaKey) { group = e.key - 1; render(); }
+  if (e.key === 'z' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); undo(); }
+});
+new ResizeObserver(() => { if (photo()) { view = null; draw(); } }).observe(canvas);
+
+// ---------- the panel ----------
+function undo() { const p = photo(); if (p.edits.pop()) { settle(p); render(); } }
+const wheels = (n) => String(n).padStart(4, '0').split('').map((x) => el('i', {}, x));
+const pick = (id, options, value) => { $(id).replaceChildren(...options.map(([v, label]) => el('option', { value: v }, label))); $(id).value = value; };
+const wide = (p, px) => (p.um ? `${num(px / p.k * p.um, 1)} µm` : `${num(px / p.k, 0)} px`);
+
+// The groups of a smear have fixed meanings. A name that the person typed stays, and so do names that other photos use.
+function smearNames() {
+  const others = photos.some((p) => !isSmear(p));
+  ['red', 'white', 'platelet'].forEach((k, g) => { if (!typed[g] && (!names[g] || !others)) names[g] = t(k); });
+  render();
+}
+
+function renderGroups(s) {
+  if (!$('groups').children.length) {
+    $('groups').append(...COLORS.map((c, g) => {
+      const input = el('input', { type: 'text', maxLength: 30, oninput: () => { names[g] = input.value.trim(); typed[g] = !!names[g]; renderTable(); } });
+      const row = el('div', { className: 'group' }, el('button', { type: 'button', onclick: () => { group = g; render(); } }, String(g + 1)), input, el('b'));
+      row.style.setProperty('--c', c);
+      return row;
+    }));
+  }
+  [...$('groups').children].forEach((row, g) => {
+    const [button, input, b] = row.children;
+    button.ariaPressed = g === group;
+    button.ariaLabel = t('groupPick', { n: g + 1 });
+    input.ariaLabel = t('groupName', { n: g + 1 });
+    input.placeholder = t('group', { n: g + 1 });
+    if (document.activeElement !== input) input.value = names[g];
+    b.replaceChildren(num(s.per[g]), el('small', {}, s.n ? ` ${num(100 * s.per[g] / s.n, 1)}%` : ''));
+  });
+}
+function renderTable() {
+  const used = [0, 1, 2, 3].filter((g) => names[g] || photos.some((p) => p.cells.some((c) => c.group === g))), show4 = used.length > 1 ? used : [];
+  $('heads').replaceChildren(el('tr', {}, ...[t('photo'), t('count'), ...show4.map(nameOf), t('density'), t('size')].map((x) => el('th', { scope: 'col' }, x))));
+  const all = photos.map(sums), line = (name, cells) => el('tr', {}, el('th', { scope: 'row' }, name), ...cells.map((x) => el('td', {}, x)));
+  $('rows').replaceChildren(...photos.map((p, i) => line(p.name, [num(all[i].n), ...show4.map((g) => num(all[i].per[g])), num(all[i].density, 0), all[i].wide === null ? '' : `${num(all[i].wide, 1)} ${all[i].unit}`])));
+  if (photos.length < 2) return $('foot').replaceChildren();
+  const cols = [all.map((s) => s.n), ...show4.map((g) => all.map((s) => s.per[g]))], dens = all.map((s) => s.density).filter((x) => x !== null), whole = dens.length === all.length;
+  const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  $('foot').replaceChildren(line(t('sum'), [...cols.map((a) => num(a.reduce((x, y) => x + y, 0))), '', '']),
+    line(t('mean'), [...cols.map((a) => num(mean(a), 1)), whole ? num(mean(dens), 0) : '', '']), line(t('sd'), [...cols.map((a) => num(Calc.sd(a), 1)), whole ? num(Calc.sd(dens), 0) : '', '']));
+}
+function renderSlides() {
+  $('slides').replaceChildren(...photos.map((p, i) => {
+    const thumb = el('canvas', { width: 240, height: 150 }), k = Math.max(240 / p.pic.width, 150 / p.pic.height);
+    thumb.getContext('2d').drawImage(p.pic, (240 - p.pic.width * k) / 2, (150 - p.pic.height * k) / 2, p.pic.width * k, p.pic.height * k);
+    return el('div', { className: 'slide-item' }, el('button', { type: 'button', ariaPressed: String(i === now), title: p.name, onclick: () => !busy && show(i) }, thumb, el('b', {}, num(p.cells.length)), el('small', {}, p.name)),
+      el('button', { type: 'button', className: 'x', ariaLabel: t('remove', { name: p.name }), onclick: () => { if (busy) return; photos.splice(i, 1); show(Math.min(i < now ? now - 1 : now, photos.length - 1)); } }, '×'));
+  }));
+}
+function render() { // called at the start, after a change of language and after every change
+  const p = photo();
+  $('start').hidden = !!p;
+  $('work').hidden = !p;
+  $('clear').disabled = !p;
+  $('status').textContent = message?.[0] ? t(...message) : '';
+  $('how').replaceChildren(...TEXT[lang].how.map((x) => el('li', {}, x)));
+  if (!p) return;
+  const s = sums(p), o = p.options, r = p.result, found = new Set(r.cells.map((c) => c.id)), left = p.all.filter((c) => found.has(c.id)).length;
+  $('total').replaceChildren(...wheels(s.n));
+  $('total').ariaLabel = num(s.n);
+  $('totalNote').textContent = `${t('total')}${p.edits.some((e) => e.kind !== 'sort' && e.kind !== 'group') ? ` (${t('totalEdits', { found: num(r.cells.length), added: num(p.all.length - left), dropped: num(r.cells.length - left) })})` : ''}`;
+  renderGroups(s);
+  const ready = !!Calc.examples(p.all);
+  $('sort').disabled = !ready;
+  $('sortNote').textContent = t(ready ? 'sortReady' : 'sortNeed');
+  $('facts').replaceChildren(...[...(isSmear(p) && s.per[0] ? [[t('perWhite'), num(1000 * s.per[1] / s.per[0], 1)], [t('perPlatelet'), num(1000 * s.per[2] / s.per[0], 1)]] : []), [t('density'), s.density === null ? t('densityNeed') : num(s.density, 0)], [t('area'), s.mm2 === null ? '' : `${num(plain(s.mm2), 4)} mm²`], [t(isSmear(p) ? 'sizeRed' : 'size'), s.wide === null ? '' : `${num(s.wide, 1)} ${s.unit}`], [t('surface'), `${num(100 * s.cover, 1)}%`]].flatMap(([a, b]) => (b ? [el('dt', {}, a), el('dd', {}, b)] : [])));
+  pick('cells', ['auto', 'light', 'dark', 'outline', 'smear'].map((x) => [x, t('cells_' + x, { x: t('cells_' + r.kind) })]), o.cells);
+  pick('source', ['auto', 'grey', 'red', 'green', 'blue'].map((x) => [x, t('source_' + x, { x: t('source_' + r.source) })]), o.source);
+  $('sourcePick').hidden = isSmear(p);
+  $('smearNote').hidden = !isSmear(p);
+  pick('edge', ['all', 'whole', 'two'].map((x) => [x, t('edge_' + x)]), o.edge);
+  $('layerPick').hidden = !(p.tiff?.layers.length > 1);
+  if (p.tiff) pick('layer', p.tiff.layers.map((_, i) => [i, String(i + 1)]), p.layer);
+  // The slider runs from 5 pixels to half the photo, in equal steps of a factor.
+  $('diameter').value = 100 * Math.log(r.diameter / 5) / Math.log(Math.max(p.pic.width, p.pic.height) / 10);
+  $('diameterOut').textContent = o.diameter ? wide(p, r.diameter) : t('auto', { x: wide(p, r.diameter) });
+  $('diameterAuto').disabled = !o.diameter;
+  for (const k of ['level', 'split', 'min']) $(k).value = o[k];
+  for (const k of ['level', 'split']) $(k + 'Out').textContent = `${o[k] > 0 ? '+' : ''}${num(o[k] * 10, 0)}`;
+  $('minOut').textContent = t('minOut', { x: num(o.min * 100, 0) });
+  if (document.activeElement !== $('scale')) $('scale').value = p.um ? num(p.um, 5) : '';
+  $('scaleNote').textContent = t(p.um ? (p.from === 'resolution' ? 'scaleCheck' : p.from ? 'scaleFile' : 'scaleNone') : 'scaleNone');
+  $('toAll').hidden = photos.length < 2;
+  $('toolCount').ariaPressed = tool === 'count';
+  $('toolArea').ariaPressed = tool === 'area';
+  $('areaOff').disabled = !p.frame;
+  $('undo').disabled = !p.edits.length;
+  $('in').ariaLabel = t('zoomIn');
+  $('out').ariaLabel = t('zoomOut');
+  $('tip').textContent = tool === 'area' ? t('tipArea') : t('tipCount', { g: names[group] ? `${group + 1} (${names[group]})` : group + 1 });
+  canvas.ariaLabel = t('photoLabel', { name: p.name, n: num(s.n) });
+  canvas.role = 'img';
+  renderSlides();
+  renderTable();
+  draw();
+}
+for (const k of ['cells', 'source']) $(k).onchange = async () => { const p = photo(), old = p.options[k]; p.options[k] = $(k).value; if (!await recount([p])) p.options[k] = old; else if (isSmear(p)) smearNames(); };
+for (const k of ['level', 'split', 'min', 'diameter']) $(k).onchange = async () => {
+  const p = photo(), old = p.options[k], v = Number($(k).value);
+  p.options[k] = k === 'diameter' ? Math.max(3, Math.round(5 * (Math.max(p.pic.width, p.pic.height) / 10) ** (v / 100))) : v;
+  if (!await recount([p])) p.options[k] = old;
+};
+$('diameterAuto').onclick = () => { if (busy) return; photo().options.diameter = 0; recount([photo()]); };
+$('edge').onchange = () => { const p = photo(); p.options.edge = $('edge').value; settle(p); render(); };
+$('layer').onchange = async () => {
+  const p = photo(), layer = Number($('layer').value);
+  if (busy) return render();
+  try { Object.assign(p, await tiffLayer(p.tiff, layer), { layer }); await recount([p]); } catch (e) { say('openedSome', { n: 0, names: t('err_' + (e.code ?? 'image')) }); render(); }
+};
+$('scale').oninput = () => {
+  const raw = $('scale').value.trim(), v = Kit.number(raw), p = photo(), good = v > 0;
+  p.um = good ? v : null;
+  p.from = null;
+  render();
+  if (raw && !good) $('scaleNote').textContent = t('scaleBad');
+};
+$('toAll').onclick = async () => {
+  if (busy) return;
+  const p = photo(), others = photos.filter((q) => q !== p);
+  for (const q of others) { q.options = { ...p.options, diameter: p.options.diameter ? Math.max(3, Math.round(p.options.diameter * q.k / p.k)) : 0 }; if (p.um) { q.um = p.um; q.from = p.from; } }
+  await recount(others);
+  if (isSmear(p)) smearNames();
+  say('toAllDone');
+};
+$('sort').onclick = () => { const p = photo(); p.edits.push({ kind: 'sort', colours: Calc.examples(p.all) }); settle(p); render(); };
+$('undo').onclick = undo;
+$('toolCount').onclick = () => { tool = 'count'; render(); };
+$('toolArea').onclick = () => { tool = 'area'; render(); };
+$('areaOff').onclick = () => { photo().frame = null; settle(photo()); render(); };
+$('in').onclick = () => zoom(1.4);
+$('out').onclick = () => zoom(1 / 1.4);
+$('fit').onclick = () => { fit(); draw(); };
+$('lines').onchange = draw;
+
+// ---------- saving ----------
+$('saveTable').onclick = () => {
+  const all = photos.map(sums), used = [0, 1, 2, 3].filter((g) => names[g] || all.some((s) => s.per[g]));
+  download(t('outTable'), Kit.toCsv([[t('photo'), t('count'), ...used.map(nameOf), t('areaMm'), t('density'), t('diameterUm'), t('diameterPx'), t('scale'), t('byFound'), t('byHand')],
+    ...photos.map((p, i) => [p.name, all[i].n, ...used.map((g) => all[i].per[g]), plain(all[i].mm2), plain(all[i].density), all[i].unit === 'µm' ? plain(all[i].wide) : null, plain(all[i].unit === 'µm' && all[i].wide !== null ? all[i].wide / p.um : all[i].wide), p.um, p.cells.filter((c) => c.area !== null).length, p.cells.filter((c) => c.area === null).length])], lang));
+};
+$('saveCells').onclick = () => download(t('outCells'), Kit.toCsv([[t('photo'), t('cell'), 'x (px)', 'y (px)', t('groupHead'), t('areaPx'), t('diameterPx'), t('areaUm'), t('diameterUm'), t('by')],
+  ...photos.flatMap((p) => p.cells.map((c, i) => {
+    const px = c.area === null ? null : c.area / p.k ** 2, d = px === null ? null : 2 * Math.sqrt(px / Math.PI);
+    return [p.name, i + 1, Number((c.x / p.k).toFixed(1)), Number((c.y / p.k).toFixed(1)), nameOf(c.group), plain(px), plain(d), px !== null && p.um ? plain(px * p.um ** 2) : null, d !== null && p.um ? plain(d * p.um) : null, t(c.area === null ? 'byHand' : 'byFound')];
+  }))], lang));
+$('savePhoto').onclick = () => {
+  const p = photo(), { width: w, height: h } = p.pic, c = el('canvas', { width: w, height: h }), g = c.getContext('2d');
+  g.drawImage(p.pic, 0, 0);
+  marks(g, p, 1, Math.max(1, Math.max(w, h) / 900));
+  c.toBlob((b) => download(t('outPhoto', { name: p.name.replace(/\.\w+$/, '') }), b, 'image/png'));
+};
+
+$('example').onclick = async () => {
+  if (busy) return;
+  busy = true;
+  say('busy');
+  await pause();
+  for (const make of [Example.nuclei, Example.blue]) { const e = make(); photos.push(blank(e.name, { pic: fitted(canvasOf(e.rgba, e.w, e.h), e.w, e.h).pic, k: 1, um: e.um, from: null, demo: e })); count(photos.at(-1)); }
+  const p = photos.at(-1), of = (dead) => p.demo.list.filter((c) => !!c.dead === dead).slice(0, 2);
+  names[0] = t('live'); names[1] = t('dead'); names[2] = t('nuclei');
+  photos.at(-2).edits.push({ kind: 'sort', colours: [null, null, [0, 0, 255]] });
+  settle(photos.at(-2));
+  p.edits.push(...of(false).map((c) => ({ kind: 'group', x: c.x, y: c.y, group: 0 })), ...of(true).map((c) => ({ kind: 'group', x: c.x, y: c.y, group: 1 })));
+  settle(p);
+  p.edits.push({ kind: 'sort', colours: Calc.examples(p.all) });
+  settle(p);
+  message = ['opened', { n: 2 }];
+  busy = false;
+  show(photos.length - 1);
+};
+$('exampleSmear').onclick = async () => {
+  if (busy) return;
+  busy = true;
+  say('busy');
+  await pause();
+  const e = Example.smear(), p = blank(e.name, { pic: fitted(canvasOf(e.rgba, e.w, e.h), e.w, e.h).pic, k: 1, um: e.um, from: null });
+  p.options.cells = 'smear';
+  count(p);
+  photos.push(p);
+  message = ['opened', { n: 1 }];
+  busy = false;
+  show(photos.length - 1);
+  smearNames();
+};
+onFiles(open);
+start();
+</script>
+</body>
+</html>
