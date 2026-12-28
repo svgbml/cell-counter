@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const TOOL = require('./tool.js');
-for (const f of ['kit-text', 'kit', 'tiff', 'calc', 'example', 'text']) require(`./${f}.js`);
+for (const f of ['kit-text', 'kit', 'tiff', 'calc', 'smear', 'example', 'text']) require(`./${f}.js`);
 const read = (f) => fs.readFileSync(`${__dirname}/${f}`, 'utf8');
 
 const found = {};
@@ -46,7 +46,21 @@ test('touching cells are split, an oval cell is not, a rod only with a lower set
   assert.equal(Calc.find(rod, 300, 200, { diameter: 38, split: -1 }).cells.length, 1);
 });
 
+test('blood smear: red cells, also over each other, white cells and platelets', () => {
+  const e = Example.smear(), { cells, kind, diameter } = Calc.find(e.rgba, e.w, e.h, { cells: 'smear' }), of = (g) => cells.filter((c) => c.group === g);
+  assert.equal(kind, 'smear');
+  assert.ok(Math.abs(diameter - 71) < 6, `${diameter}`);
+  assert.ok(Math.abs(of(0).length - e.reds.length) <= 2, `${of(0).length} red`);
+  assert.equal(of(1).length, 3);
+  assert.equal(of(2).length, e.spots.length);
+  assert.ok(e.reds.filter((c) => of(0).some((o) => Math.hypot(o.x - c.x, o.y - c.y) < c.r * 0.6)).length >= 98);
+  for (const [x, y] of e.whites) assert.ok(of(1).some((o) => Math.hypot(o.x - x, o.y - y) < 20));
+  assert.equal(Calc.correct(cells, [], 30).filter((c) => c.group === 1).length, 3); // the groups come along to the screen
+  assert.ok(cells.every((c) => c.outline.length > 3));
+});
+
 test('an empty photo has no cells', () => {
+  assert.equal(Calc.find(flat(400, 300, 230), 400, 300, { cells: 'smear' }).cells.length, 0);
   assert.equal(Calc.find(flat(400, 300, 230), 400, 300).cells.length, 0);
   assert.equal(Calc.find(flat(400, 300, 0), 400, 300).cells.length, 0);
 });

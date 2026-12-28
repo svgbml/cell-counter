@@ -105,7 +105,7 @@ const Calc = {
 
   // ---------- 2. level the background ----------
   // The low end of every tile, smoothed over the neighbours; that follows uneven light but not the cells.
-  level(s, w, h, size) {
+  level(s, w, h, size, signed = false) {
     const nx = Math.max(1, Math.round(w / size)), ny = Math.max(1, Math.round(h / size)), low = new Float32Array(nx * ny);
     const stride = Math.max(1, Math.floor(size / 40));
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
@@ -125,7 +125,7 @@ const Calc = {
       for (let x = 0; x < w; x++) {
         const fx = Calc.clamp((x + 0.5) * nx / w - 0.5, 0, nx - 1), i = Math.min(nx - 1, Math.floor(fx)), i2 = Math.min(nx - 1, i + 1), u = fx - i;
         const bg = (smooth[j * nx + i] * (1 - u) + smooth[j * nx + i2] * u) * (1 - v) + (smooth[j2 * nx + i] * (1 - u) + smooth[j2 * nx + i2] * u) * v;
-        out[y * w + x] = Math.max(0, s[y * w + x] - bg);
+        out[y * w + x] = signed ? s[y * w + x] - bg : Math.max(0, s[y * w + x] - bg);
       }
     }
     return out;
@@ -370,9 +370,9 @@ const Calc = {
     return odd;
   },
   // Puts the corrections of the person on top of what was found. They are kept by position, so they survive a new count with other settings.
-  // group: 0 to 3. A sort gives every cell without a group of its own the group whose colour is nearest.
+  // group: 0 to 3; in a blood smear the program fills in 0 to 2 itself. A sort gives every cell without a group of its own the group whose colour is nearest.
   correct(found, edits, reach) {
-    let cells = found.map((c) => ({ ...c, group: 0, own: false }));
+    let cells = found.map((c) => ({ ...c, group: c.group ?? 0, own: false }));
     const hit = (x, y) => cells.findLast((c) => !c.outline && Calc.inside(c, x, y, reach)) ?? cells.find((c) => c.outline && Calc.inside(c, x, y, reach));
     for (const e of edits) {
       if (e.kind === 'add') { if (!hit(e.x, e.y)) cells.push({ x: e.x, y: e.y, area: null, group: e.group, own: true }); }
@@ -402,6 +402,7 @@ const Calc = {
   // Everything together. rgba: the pixels; options: see defaults. The work is done on a copy in which a cell is about 26 pixels wide.
   // Positions and sizes are in pixels of the photo itself; label belongs to the copy, which is k times the size.
   find(rgba, w, h, options = {}) {
+    if (options.cells === 'smear') return Calc.smear(rgba, w, h, { ...Calc.defaults, ...options });
     const o = { ...Calc.defaults, ...options }, first = Calc.signal(...Object.values(Calc.shrink(rgba, w, h, 800 / Math.max(w, h))).slice(0, 3), o);
     o.cells = first.kind; o.source = first.name;
     const diameter = o.diameter || Calc.estimate(rgba, w, h, o);
