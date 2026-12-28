@@ -1,0 +1,8 @@
+{
+  "build": "node build.js",
+  "page": "dist/Cell-Counter.html",
+  "dark": true,
+  "shots": [
+    { "name": "overview", "alt": "Het voorbeeld in Cellenteller: levende en dode cellen omlijnd en geteld", "steps": [{ "click": "#example" }, { "wait": 6000 }] }
+  ]
+}

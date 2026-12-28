@@ -1,0 +1,3 @@
+- Eerste versie: telt cellen op microscoopfoto's en splitst cellen die elkaar raken.
+- Verbeter de telling door te klikken en deel cellen in groepen, zoals levend en dood.
+- Telt meer foto's tegelijk, met cellen per mm² en export naar CSV en PNG.
