@@ -6,6 +6,8 @@ Telt cellen op microscoopfoto's: fluorescerende kernen, gekleurde cellen, ongekl
 
 <!-- screenshots:start -->
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png"><img src="docs/screenshots/overview.png" alt="Het voorbeeld in Cellenteller: levende en dode cellen omlijnd en geteld" width="1200"></picture>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/smear-dark.png"><img src="docs/screenshots/smear.png" alt="Een getekend bloeduitstrijkje: rode bloedcellen, witte bloedcellen en bloedplaatjes apart geteld" width="1200"></picture>
 <!-- screenshots:end -->
 
 ## Gebruiken
