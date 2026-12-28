@@ -29,7 +29,7 @@
   <section id="start">
     <h2 data-t="startTitle"></h2>
     <p data-t="startText"></p>
-    <div class="row"><button type="button" id="example" class="act" data-t="example"></button><span class="dim" data-t="privacy"></span></div>
+    <div class="row"><button type="button" id="example" class="act" data-t="example"></button><button type="button" id="exampleSmear" data-t="exampleSmear"></button><span class="dim" data-t="privacy"></span></div>
   </section>
   <div id="work" hidden>
     <nav id="slides"></nav>
@@ -56,12 +56,13 @@
       <div id="groups"></div>
       <button type="button" id="sort" data-t="sort"></button>
       <p id="sortNote" class="dim"></p>
+      <p id="smearNote" class="dim" data-t="smearNote"></p>
       <dl id="facts"></dl>
       <details open>
         <summary data-t="settings"></summary>
         <label class="pick"><span data-t="cells"></span><select id="cells"></select></label>
         <label class="pick" id="layerPick"><span data-t="layer"></span><select id="layer"></select></label>
-        <label class="pick"><span data-t="source"></span><select id="source"></select></label>
+        <label class="pick" id="sourcePick"><span data-t="source"></span><select id="source"></select></label>
         <label class="slide"><span data-t="diameter"></span><output id="diameterOut"></output><input type="range" id="diameter" min="0" max="100" step="1"></label>
         <button type="button" id="diameterAuto" data-t="diameterAuto"></button>
         <label class="slide"><span data-t="level"></span><output id="levelOut"></output><input type="range" id="level" min="-1" max="1" step="0.1"></label>
@@ -106,6 +107,7 @@
 <script src="kit.js"></script>
 <script src="tiff.js"></script>
 <script src="calc.js"></script>
+<script src="smear.js"></script>
 <script src="example.js"></script>
 <script src="text.js"></script>
 <script src="app.js"></script>

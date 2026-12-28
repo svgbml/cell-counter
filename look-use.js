@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const assert = require('node:assert');
 const TOOL = require('./tool.js');
-for (const f of ['tiff', 'calc', 'example']) require(`./${f}.js`);
+for (const f of ['tiff', 'calc', 'smear', 'example']) require(`./${f}.js`);
 (async () => {
   execFileSync(process.execPath, [`${__dirname}/build.js`]);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cells-')), e = Example.nuclei(), tif = path.join(dir, 'kernen.tif'), bad = path.join(dir, 'kapot.png');
@@ -67,8 +67,28 @@ for (const f of ['tiff', 'calc', 'example']) require(`./${f}.js`);
   assert.equal(await page.evaluate(() => fetch('https://raw.githubusercontent.com/').then(() => 'open', () => 'blocked')), 'blocked');
   await page.click('.x');
   assert.ok(await page.isVisible('#start'));
+
+  // a blood smear, opened as a file: choose the mode, check the groups, correct one and save
+  const s = Example.smear(), smear = path.join(dir, 'bloed.tif');
+  fs.writeFileSync(smear, Buffer.from(Tiff.write(s.rgba, s.w, s.h, 300)));
+  await page.setInputFiles('#files', [smear]);
+  await idle();
+  await page.selectOption('#cells', 'smear');
+  await page.waitForFunction(() => !busy && names[2]);
+  const per = await page.evaluate(() => sums(photo()).per);
+  assert.ok(Math.abs(per[0] - s.reds.length) <= 2 && per[1] === 3 && per[2] === s.spots.length, `${per}`);
+  assert.ok(await page.isVisible('#smearNote') && !await page.isVisible('#sourcePick'));
+  assert.match(await page.textContent('#facts'), /Witte per 1000 rode/);
+  await page.click('#groups .group:nth-child(2) button');
+  await page.mouse.click(...await at(...s.whites[0]));
+  assert.equal((await page.evaluate(() => sums(photo()).per[1])), 2, 'a white cell can be taken away');
+  const blood = (await save('#saveTable')).bytes.toString();
+  assert.ok(blood.includes('Rode cellen;Witte cellen;Bloedplaatjes'), blood);
+  await page.selectOption('#cells', 'dark');
+  await idle();
+  assert.ok(!await page.isVisible('#smearNote'));
   assert.deepEqual(errors, []);
   await browser.close();
   fs.rmSync(dir, { recursive: true });
-  console.log(`Everything worked. ${first} of ${e.cells} drawn cells found.\n${table}\n${cells.split('\r\n').slice(0, 3).join('\n')}`);
+  console.log(`Everything worked. ${first} of ${e.cells} drawn cells found; smear ${per}.\n${table}\n${cells.split('\r\n').slice(0, 3).join('\n')}`);
 })().catch((x) => { console.error(x); process.exit(1); });

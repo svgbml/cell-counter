@@ -3,6 +3,7 @@
   "page": "dist/Cell-Counter.html",
   "dark": true,
   "shots": [
-    { "name": "overview", "alt": "Het voorbeeld in Cellenteller: levende en dode cellen omlijnd en geteld", "steps": [{ "click": "#example" }, { "wait": 6000 }] }
+    { "name": "overview", "alt": "Het voorbeeld in Cellenteller: levende en dode cellen omlijnd en geteld", "steps": [{ "click": "#example" }, { "wait": 6000 }] },
+    { "name": "smear", "alt": "Een getekend bloeduitstrijkje: rode bloedcellen, witte bloedcellen en bloedplaatjes apart geteld", "steps": [{ "click": "#exampleSmear" }, { "wait": 6000 }] }
   ]
 }

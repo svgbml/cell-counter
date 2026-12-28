@@ -28,6 +28,10 @@ const TOOL = require('./tool.js');
     await shot('overview');
     await page.click('#help');
     await shot('help');
+    await page.reload();
+    await page.click('#exampleSmear');
+    await page.waitForFunction(() => photos.length === 1 && !busy && names[1] && !document.querySelector('#work').hidden);
+    await shot('smear');
     await context.close();
   }
   await browser.close();

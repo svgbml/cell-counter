@@ -1,11 +1,12 @@
 'use strict';
 // The screen. kit.js supplies $, el, t, num, download, onFiles, seal and start.
 const COLORS = ['#ffd60a', '#22d3ff', '#ff6fb5', '#8dff5a'], MOST = 4096;
-const photos = [], names = ['', '', '', ''];
+const photos = [], names = ['', '', '', ''], typed = [false, false, false, false];
 let now = -1, group = 0, tool = 'count', message = null, view = null, drag = null, cursor = null, busy = false;
 const photo = () => photos[now];
 const say = (...m) => { message = m; $('status').textContent = m[0] ? t(...m) : ''; };
 const pause = () => new Promise((r) => setTimeout(r, 30)); // lets the browser show the last change
+const isSmear = (p) => p.options.cells === 'smear';
 const nameOf = (g) => names[g] || t('group', { n: g + 1 });
 const plain = (n, d = 3) => (n === null || !Number.isFinite(n) ? null : Number(n.toPrecision(d + 1)));
 
@@ -63,10 +64,10 @@ function settle(p) { // corrections, counting area and edge rule; quick, so also
 }
 function sums(p) {
   const [l, t0, r, b] = frameOf(p), px = (r - l) * (b - t0), um = p.um ? p.um / p.k : null; // um: per pixel of the copy
-  const per = [0, 1, 2, 3].map((g) => p.cells.filter((c) => c.group === g).length), sized = p.cells.filter((c) => c.area !== null);
+  const per = [0, 1, 2, 3].map((g) => p.cells.filter((c) => c.group === g).length), sized = p.cells.filter((c) => c.area !== null && (!isSmear(p) || !c.group)); // in a smear the size is that of the red cells
   const wide = sized.length ? sized.reduce((a, c) => a + 2 * Math.sqrt(c.area / Math.PI), 0) / sized.length : null;
   return { n: p.cells.length, per, mm2: um ? px * um * um / 1e6 : null, density: um ? p.cells.length / (px * um * um / 1e6) : null,
-    wide: wide === null ? null : um ? wide * um : wide / p.k, unit: um ? 'µm' : 'px', cover: sized.reduce((a, c) => a + c.area, 0) / px };
+    wide: wide === null ? null : um ? wide * um : wide / p.k, unit: um ? 'µm' : 'px', cover: p.cells.reduce((a, c) => a + c.area, 0) / px };
 }
 async function recount(list) {
   if (busy) return false;
@@ -211,10 +212,17 @@ const wheels = (n) => String(n).padStart(4, '0').split('').map((x) => el('i', {}
 const pick = (id, options, value) => { $(id).replaceChildren(...options.map(([v, label]) => el('option', { value: v }, label))); $(id).value = value; };
 const wide = (p, px) => (p.um ? `${num(px / p.k * p.um, 1)} µm` : `${num(px / p.k, 0)} px`);
 
+// The groups of a smear have fixed meanings. A name that the person typed stays, and so do names that other photos use.
+function smearNames() {
+  const others = photos.some((p) => !isSmear(p));
+  ['red', 'white', 'platelet'].forEach((k, g) => { if (!typed[g] && (!names[g] || !others)) names[g] = t(k); });
+  render();
+}
+
 function renderGroups(s) {
   if (!$('groups').children.length) {
     $('groups').append(...COLORS.map((c, g) => {
-      const input = el('input', { type: 'text', maxLength: 30, oninput: () => { names[g] = input.value.trim(); renderTable(); } });
+      const input = el('input', { type: 'text', maxLength: 30, oninput: () => { names[g] = input.value.trim(); typed[g] = !!names[g]; renderTable(); } });
       const row = el('div', { className: 'group' }, el('button', { type: 'button', onclick: () => { group = g; render(); } }, String(g + 1)), input, el('b'));
       row.style.setProperty('--c', c);
       return row;
@@ -265,9 +273,11 @@ function render() { // called at the start, after a change of language and after
   const ready = !!Calc.examples(p.all);
   $('sort').disabled = !ready;
   $('sortNote').textContent = t(ready ? 'sortReady' : 'sortNeed');
-  $('facts').replaceChildren(...[[t('density'), s.density === null ? t('densityNeed') : num(s.density, 0)], [t('area'), s.mm2 === null ? '' : `${num(plain(s.mm2), 4)} mm²`], [t('size'), s.wide === null ? '' : `${num(s.wide, 1)} ${s.unit}`], [t('surface'), `${num(100 * s.cover, 1)}%`]].flatMap(([a, b]) => (b ? [el('dt', {}, a), el('dd', {}, b)] : [])));
-  pick('cells', ['auto', 'light', 'dark', 'outline'].map((x) => [x, t('cells_' + x, { x: t('cells_' + r.kind) })]), o.cells);
+  $('facts').replaceChildren(...[...(isSmear(p) && s.per[0] ? [[t('perWhite'), num(1000 * s.per[1] / s.per[0], 1)], [t('perPlatelet'), num(1000 * s.per[2] / s.per[0], 1)]] : []), [t('density'), s.density === null ? t('densityNeed') : num(s.density, 0)], [t('area'), s.mm2 === null ? '' : `${num(plain(s.mm2), 4)} mm²`], [t(isSmear(p) ? 'sizeRed' : 'size'), s.wide === null ? '' : `${num(s.wide, 1)} ${s.unit}`], [t('surface'), `${num(100 * s.cover, 1)}%`]].flatMap(([a, b]) => (b ? [el('dt', {}, a), el('dd', {}, b)] : [])));
+  pick('cells', ['auto', 'light', 'dark', 'outline', 'smear'].map((x) => [x, t('cells_' + x, { x: t('cells_' + r.kind) })]), o.cells);
   pick('source', ['auto', 'grey', 'red', 'green', 'blue'].map((x) => [x, t('source_' + x, { x: t('source_' + r.source) })]), o.source);
+  $('sourcePick').hidden = isSmear(p);
+  $('smearNote').hidden = !isSmear(p);
   pick('edge', ['all', 'whole', 'two'].map((x) => [x, t('edge_' + x)]), o.edge);
   $('layerPick').hidden = !(p.tiff?.layers.length > 1);
   if (p.tiff) pick('layer', p.tiff.layers.map((_, i) => [i, String(i + 1)]), p.layer);
@@ -294,7 +304,7 @@ function render() { // called at the start, after a change of language and after
   renderTable();
   draw();
 }
-for (const k of ['cells', 'source']) $(k).onchange = async () => { const p = photo(), old = p.options[k]; p.options[k] = $(k).value; if (!await recount([p])) p.options[k] = old; };
+for (const k of ['cells', 'source']) $(k).onchange = async () => { const p = photo(), old = p.options[k]; p.options[k] = $(k).value; if (!await recount([p])) p.options[k] = old; else if (isSmear(p)) smearNames(); };
 for (const k of ['level', 'split', 'min', 'diameter']) $(k).onchange = async () => {
   const p = photo(), old = p.options[k], v = Number($(k).value);
   p.options[k] = k === 'diameter' ? Math.max(3, Math.round(5 * (Math.max(p.pic.width, p.pic.height) / 10) ** (v / 100))) : v;
@@ -319,6 +329,7 @@ $('toAll').onclick = async () => {
   const p = photo(), others = photos.filter((q) => q !== p);
   for (const q of others) { q.options = { ...p.options, diameter: p.options.diameter ? Math.max(3, Math.round(p.options.diameter * q.k / p.k)) : 0 }; if (p.um) { q.um = p.um; q.from = p.from; } }
   await recount(others);
+  if (isSmear(p)) smearNames();
   say('toAllDone');
 };
 $('sort').onclick = () => { const p = photo(); p.edits.push({ kind: 'sort', colours: Calc.examples(p.all) }); settle(p); render(); };
@@ -366,6 +377,20 @@ $('example').onclick = async () => {
   message = ['opened', { n: 2 }];
   busy = false;
   show(photos.length - 1);
+};
+$('exampleSmear').onclick = async () => {
+  if (busy) return;
+  busy = true;
+  say('busy');
+  await pause();
+  const e = Example.smear(), p = blank(e.name, { pic: fitted(canvasOf(e.rgba, e.w, e.h), e.w, e.h).pic, k: 1, um: e.um, from: null });
+  p.options.cells = 'smear';
+  count(p);
+  photos.push(p);
+  message = ['opened', { n: 1 }];
+  busy = false;
+  show(photos.length - 1);
+  smearNames();
 };
 onFiles(open);
 start();
